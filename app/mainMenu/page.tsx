@@ -2,23 +2,25 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { catalogDatabase } from '@/app/data/catalog';
 
 export default function MenuPage() {
+  //  State & Navigation Hooks 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const router = useRouter();
 
+  // Handlers 
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
-    // 1. Clear the locked email from session storage
     sessionStorage.removeItem('userEmail');
-    // 2. Force a clean browser reload back to the sign-in screen
     window.location.href = '/';
   };
 
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      {/* Dark Overlay with Blur */}
+      
+      {/* Sidebar and dark colored backdrop */}
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -26,12 +28,12 @@ export default function MenuPage() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
+        {/* Sidebar Header */}
         <div className="p-4 relative border-b border-slate-100">
           <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
             Store Information
@@ -45,7 +47,7 @@ export default function MenuPage() {
           </button>
         </div>
 
-        {/* Sidebar Content */}
+        {/* Sidebar Body Content */}
         <div className="p-3 space-y-3 box-border">
           {/* Store Hours Card */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
@@ -58,68 +60,81 @@ export default function MenuPage() {
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
               Sunday: 12pm – 6pm
             </p>
-            <p className="text-gray-500 text-[10px] text-left pt-1 leading-tight">
-              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside
-              pick-up available.
-            </p>
           </div>
 
-          {/* Contact Card */}
+          {/* Contact Information Card */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-gray-500 text-[11px] font-semibold text-left">
-              Contact & Location
+              Contact Us
             </p>
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              (770) 422-4642
+              Phone: (404) 633-4030
             </p>
+            
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              (678) 903-3705
+              Phone: (678) 903-3705
             </p>
+
+            <p className="text-left">
             <a
               href="mailto:manager@drnos.com"
-              className="text-blue-600 hover:underline text-[13px] font-medium text-left block"
+              className="text-[#1b2a4a] text-[13px] font-medium break-all hover:underline hover:text-blue-600"
             >
-              manager@drnos.com
+                manager@drnos.com
             </a>
-            <p className="text-gray-600 text-[11px] text-left pt-1 leading-tight">
-              3372 Canton Rd #104, Marietta GA 30066
+            </p>
+
+            <p className="text-left text-[12px] text-slate-500 font-normal">
+              3372 Canton Rd #104, Marietta GA 300066
             </p>
           </div>
 
-          {/* Online Deals Banner */}
-          <div className="p-3 space-y-1 border-2 border-amber-400 rounded-2xl w-full bg-yellow-100 box-border">
-            <p className="text-amber-900 text-[12px] font-bold text-center">
+          {/* Special Deals Callout Box */}
+          <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            <p className="text-black text-[11px] font-bold text-center">
               Online Deals
             </p>
-            <p className="text-amber-800 text-[11px] font-medium text-center leading-tight">
+            <p className="text-black text-[12px] font-medium text-center">
               Current mailing and order discounts show here.
             </p>
           </div>
 
-          {/* Sidepanel Links */}
+          {/* Navigation & Action Links */}
           <div className="space-y-2 pt-2">
-            <button className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm">
-              Recurring Orders
+            <button
+              onClick={() => {
+                setIsSidebarOpen(false);
+                console.log('Reoccurring Orders clicked');
+              }}
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+            >
+              Reoccurring Orders
             </button>
 
-            <button className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm">
-              About the Devs
+            <button
+              onClick={() => {
+                setIsSidebarOpen(false);
+                console.log('Dev Team clicked');
+              }}
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+            >
+              About the Dev Team
             </button>
 
             <button
               onClick={handleLogout}
               className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
             >
-              Log Out
+              Sign Out
             </button>
           </div>
         </div>
       </aside>
 
-      {/* Top Header Bar */}
+      {/* Top header and search bar */}
       <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
-        {/* Top Row: Sidebar Button, Title, and Cart Icon */}
         <div className="flex items-center justify-between relative">
+          {/* Hamburger Sidebar Trigger */}
           <button
             onClick={() => setIsSidebarOpen(true)}
             className="text-white text-xl p-1 focus:outline-none"
@@ -128,61 +143,89 @@ export default function MenuPage() {
             ☰
           </button>
 
+          {/* Brand Title */}
           <h1 className="font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
             Dr. No's
           </h1>
 
-          <div className="w-8 text-right text-xs">
-            {/* Cart Icon Placeholder */}
-            Icon
-          </div>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-6 w-6"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+            />
+          </svg>   
         </div>
 
-        {/* Search Bar Row (Stacked vertically under the logo) */}
+        {/* Live Search Input */}
         <div className="mt-2.5 relative w-full max-w-lg mx-auto">
-          <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
-            <svg
-              className="h-4 w-4"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
-              <path
-                fillRule="evenodd"
-                d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </span>
           <input
             type="text"
-            className="w-full pl-9 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
+            className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
             placeholder="Search comics, collectibles, items..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 text-xs font-bold"
-            >
-              ✕
-            </button>
-          )}
         </div>
       </header>
 
-<header className="sticky top-0 z-10 bg-white text-black p-3 shadow-md">
-</header>
+      {/* White Subheader Bar */}
+      <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+        <span>Items: 0</span>
+        <span>Total: $0.00</span>
+      </div>
 
-
-
-
-      {/* Main Content Area */}
-      <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2">
+      {/* Main content */}
+      <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
         <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight text-center">
-          Main Menu (placeholder)
+          Featured Items
         </h2>
+
+        {/* Product Cards Grid */}
+        <div className="grid grid-cols-1 gap-4">
+          {catalogDatabase.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => router.push(`/product/${item.id}`)}
+              className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between box-border"
+            >
+              <div className="space-y-1 text-left">
+                <p className="text-[#1b2a4a] text-sm font-semibold">{item.title}</p>
+                <p className="text-slate-500 text-xs font-normal">by {item.author}</p>
+                <p className="text-emerald-600 font-bold text-base">
+                  ${item.price.toFixed(2)}
+                </p>
+              </div>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  console.log(`Added ${item.title} to cart`);
+                }}
+                className="bg-red-600 text-white text-xs font-medium px-3.5 py-2 rounded-xl hover:bg-red-700 transition active:scale-95 shrink-0"
+              >
+                Add to Cart
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Red Catalog Download Button */}
+        <div className="w-full pt-2">
+          <a
+            href="/catalog.csv"
+            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
+          >
+            Catalog (Will link to catalog to view)
+          </a>
+        </div>
       </main>
     </div>
   );
