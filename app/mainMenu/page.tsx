@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useApp } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 
 export default function MenuPage() {
@@ -9,6 +10,7 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
+  const { addToCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
 
   // Load the 4 random CSV items saved during sign-in
   useEffect(() => {
@@ -167,7 +169,8 @@ export default function MenuPage() {
         </h1>
 
           {/* Shopping Cart Icon */ }
-          <svg
+          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
+            <svg
             xmlns="http://www.w3.org/2000/svg"
             className="h-6 w-6"
             fill="none"
@@ -181,6 +184,12 @@ export default function MenuPage() {
               d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
             />
           </svg>
+            {itemCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
+                {itemCount}
+              </span>
+            )}
+          </button>
         </div>
 
         <div className="mt-2.5 relative w-full max-w-lg mx-auto">
@@ -196,8 +205,9 @@ export default function MenuPage() {
 
       {/* White Subheader Bar */}
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
-        <span>Items: 0</span>
-        <span>Total: $0.00</span>
+        <span>Items: {itemCount}</span>
+        <span>Qty: {totalQty}</span>
+        <span>Total: ${total.toFixed(2)}</span>
       </div>
 
       {/* Main Content */}
@@ -225,7 +235,7 @@ export default function MenuPage() {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  console.log(`Added ${item.title} to cart`);
+                  addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage });
                 }}
                 className="bg-red-600 text-white text-xs font-medium px-3.5 py-2 rounded-xl hover:bg-red-700 transition active:scale-95 shrink-0"
               >

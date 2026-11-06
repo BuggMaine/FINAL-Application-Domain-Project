@@ -1,13 +1,16 @@
-// Sends the order confirmation email with Nodemailer.
+// Sends the two order emails with Nodemailer:
+//   1. the order to the shop (STORE_EMAIL), with Reply-To set to the customer
+//   2. a copy to the customer
+// Nothing is saved: the emails are the only record of an order.
 //
 // Development: if SMTP_HOST is empty, a free Ethereal test account is created and the
-// email is "sent" there. Nothing reaches a real inbox; open the preview URL printed
-// in the console to see the email.
-// Production: set SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS in .env.
+// emails are "sent" there. Nothing reaches a real inbox; open the preview URLs printed
+// in the console to see them.
+// Production: set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM and STORE_EMAIL in .env.
 const nodemailer = require('nodemailer');
 
-const CURRENCY = '$'; // distributor prices are in US dollars
 const SHOP_NAME = 'Dr No Comics';
+const DEV_STORE_EMAIL = 'store@example.com'; // only used when SMTP_HOST is empty
 
 // Give up quickly if the mail server cannot be reached, so the customer is not kept waiting.
 const TIMEOUTS = { connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000 };
@@ -22,14 +25,11 @@ async function createTransporter() {
       host: process.env.SMTP_HOST,
       port,
       secure: port === 465, // 465 = TLS from the start; 587 = STARTTLS
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-        : undefined,
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
       ...TIMEOUTS,
     });
   }
 
-  // No SMTP settings: use an Ethereal test inbox.
   const account = await nodemailer.createTestAccount();
   usingEthereal = true;
   console.log('Email: SMTP_HOST is empty, using an Ethereal test inbox (emails are not really delivered).');
@@ -52,7 +52,7 @@ function getTransporter() {
   return transporterPromise;
 }
 
-// ---- Building the email ----
+// ---- Building the emails ----
 
 function escapeHtml(text) {
   return String(text)
@@ -63,115 +63,137 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
-function formatPrice(amount) {
-  return `${CURRENCY}${amount.toFixed(2)}`;
-}
+const money = (amount) => `$${amount.toFixed(2)}`;
+const priceText = (item) => (item.unit_price === null ? 'Price to be confirmed' : `${money(item.unit_price)} each`);
 
-function formatDate(date) {
-  return new Date(date).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' });
-}
+const UNPRICED_NOTE =
+  'Some items do not have a price yet ("Price to be confirmed"). They are not included in the total above.';
 
-// "ALANDAL HC (Issue 1)"
-function itemName(item) {
-  return item.issue_number !== null && item.issue_number !== undefined
-    ? `${item.title} (Issue ${item.issue_number})`
-    : item.title;
-}
-
-function itemPriceText(item) {
-  return item.unit_price === null ? 'Price to be confirmed' : `${formatPrice(item.unit_price)} each`;
-}
-
-// Total of the items that have a price. Calculated in cents to avoid rounding errors.
-function pricedTotal(items) {
-  const cents = items
-    .filter((item) => item.unit_price !== null)
-    .reduce((sum, item) => sum + Math.round(item.unit_price * 100) * item.quantity, 0);
-  return cents / 100;
-}
-
-/**
- * Builds the confirmation email.
- * @param {{ name, email }} customer
- * @param {{ order_id, order_date }} order
- * @param {Array<{ title, issue_number, quantity, unit_price }>} items
- * @returns {{ subject, text, html }}
- */
-function buildOrderEmail(customer, order, items) {
-  const total = pricedTotal(items);
-  const hasUnpriced = items.some((item) => item.unit_price === null);
-  const subject = `Your ${SHOP_NAME} order #${order.order_id}`;
-  const contactLine = `${SHOP_NAME} will contact you by email about your order.`;
-  const unpricedNote =
-    'Some items do not have a price yet ("Price to be confirmed"). They are not included ' +
-    'in the total above; we will confirm their price with you.';
-
-  // Plain text version
-  const textLines = [
-    `Hi ${customer.name},`,
-    '',
-    `Thank you for your order with ${SHOP_NAME}.`,
-    '',
-    `Order number: ${order.order_id}`,
-    `Order date:   ${formatDate(order.order_date)}`,
-    '',
-    'Items:',
-    ...items.map((item) => `  - ${item.quantity} x ${itemName(item)} - ${itemPriceText(item)}`),
-    '',
-    `Total of priced items: ${formatPrice(total)}`,
-  ];
-  if (hasUnpriced) textLines.push('', unpricedNote);
-  textLines.push('', contactLine, '', SHOP_NAME);
-  const text = textLines.join('\n');
-
-  // Simple HTML version (all customer and catalog text is escaped)
+function itemsTable(items) {
   const rows = items
     .map(
-      (item) => `<tr>
-        <td style="padding:4px 8px">${escapeHtml(itemName(item))}</td>
-        <td style="padding:4px 8px;text-align:center">${item.quantity}</td>
-        <td style="padding:4px 8px">${escapeHtml(itemPriceText(item))}</td>
+      (i) => `<tr>
+        <td style="padding:4px 8px">${escapeHtml(i.title)}</td>
+        <td style="padding:4px 8px;text-align:center">${i.quantity}</td>
+        <td style="padding:4px 8px">${escapeHtml(priceText(i))}</td>
       </tr>`
     )
     .join('');
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px">
-    <p>Hi ${escapeHtml(customer.name)},</p>
-    <p>Thank you for your order with ${SHOP_NAME}.</p>
-    <p><strong>Order number:</strong> ${order.order_id}<br>
-       <strong>Order date:</strong> ${escapeHtml(formatDate(order.order_date))}</p>
-    <table style="border-collapse:collapse" border="1">
+  return `<table style="border-collapse:collapse" border="1">
       <tr><th style="padding:4px 8px">Item</th><th style="padding:4px 8px">Qty</th><th style="padding:4px 8px">Price</th></tr>
       ${rows}
-    </table>
-    <p><strong>Total of priced items:</strong> ${formatPrice(total)}</p>
-    ${hasUnpriced ? `<p>${escapeHtml(unpricedNote)}</p>` : ''}
-    <p>${contactLine}</p>
+    </table>`;
+}
+
+const itemLines = (items) => items.map((i) => `  - ${i.quantity} x ${i.title} - ${priceText(i)} [${i.id}]`);
+
+/**
+ * @param {{ name: string, email: string }} customer  name may be ''
+ * @param {{ reference: string, placedAt: Date, items: Array<{id,title,quantity,unit_price}>, total: number }} order
+ */
+function buildCustomerEmail(customer, order) {
+  const hasUnpriced = order.items.some((i) => i.unit_price === null);
+  const greeting = customer.name ? `Hi ${customer.name},` : 'Hi,';
+  const when = order.placedAt.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' });
+  const contact = `${SHOP_NAME} will contact you by email about your order. We do not keep your email or your order on our server, so please keep this message.`;
+
+  const text = [
+    greeting,
+    '',
+    `Thank you for your order with ${SHOP_NAME}.`,
+    '',
+    `Reference: ${order.reference}`,
+    `Date:      ${when}`,
+    '',
+    'Items:',
+    ...itemLines(order.items).map((l) => l.replace(/ \[[^\]]*\]$/, '')),
+    '',
+    `Total of priced items: ${money(order.total)}`,
+    ...(hasUnpriced ? ['', UNPRICED_NOTE] : []),
+    '',
+    contact,
+    '',
+    SHOP_NAME,
+  ].join('\n');
+
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px">
+    <p>${escapeHtml(greeting)}</p>
+    <p>Thank you for your order with ${SHOP_NAME}.</p>
+    <p><strong>Reference:</strong> ${escapeHtml(order.reference)}<br><strong>Date:</strong> ${escapeHtml(when)}</p>
+    ${itemsTable(order.items)}
+    <p><strong>Total of priced items:</strong> ${money(order.total)}</p>
+    ${hasUnpriced ? `<p>${escapeHtml(UNPRICED_NOTE)}</p>` : ''}
+    <p>${escapeHtml(contact)}</p>
     <p>${SHOP_NAME}</p>
   </div>`;
 
-  return { subject, text, html };
+  return { subject: `Your ${SHOP_NAME} order ${order.reference}`, text, html };
+}
+
+function buildStoreEmail(customer, order) {
+  const unpriced = order.items.filter((i) => i.unit_price === null);
+  const who = customer.name ? `${customer.name} <${customer.email}>` : customer.email;
+  const when = order.placedAt.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' });
+
+  const text = [
+    `New online order ${order.reference}`,
+    `Placed: ${when}`,
+    `Customer: ${who}`,
+    '(Reply to this email to reach the customer.)',
+    '',
+    'Items (SKU in brackets):',
+    ...itemLines(order.items),
+    '',
+    `Total of priced items: ${money(order.total)}`,
+    ...(unpriced.length ? ['', `PRICE INQUIRY (PI) items - please email the price to the customer: ${unpriced.map((i) => i.title).join('; ')}`] : []),
+  ].join('\n');
+
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px">
+    <p><strong>New online order ${escapeHtml(order.reference)}</strong><br>Placed: ${escapeHtml(when)}<br>
+       Customer: ${escapeHtml(who)} <em>(reply to this email to reach the customer)</em></p>
+    ${itemsTable(order.items)}
+    <p><strong>Total of priced items:</strong> ${money(order.total)}</p>
+    ${unpriced.length ? `<p><strong>PI items - please email the price to the customer:</strong> ${escapeHtml(unpriced.map((i) => i.title).join('; '))}</p>` : ''}
+  </div>`;
+
+  return { subject: `New order ${order.reference}${unpriced.length ? ' (has PI items)' : ''}`, text, html };
+}
+
+function logPreview(label, info) {
+  if (usingEthereal) console.log(`Email preview (${label}): ${nodemailer.getTestMessageUrl(info)}`);
 }
 
 /**
- * Sends the order confirmation. Throws if sending fails (the caller decides what to do).
+ * Sends the order to the shop. Throws if that fails: then the order is lost, so the caller
+ * must tell the customer to try again.
  */
-async function sendOrderConfirmation(customer, order, items) {
+async function sendStoreEmail(customer, order) {
   const transporter = await getTransporter();
-  const { subject, text, html } = buildOrderEmail(customer, order, items);
-
+  const { subject, text, html } = buildStoreEmail(customer, order);
   const info = await transporter.sendMail({
     from: process.env.MAIL_FROM || `${SHOP_NAME} <orders@drnos.com>`,
+    to: process.env.STORE_EMAIL || (process.env.SMTP_HOST ? undefined : DEV_STORE_EMAIL),
     // Object form: the address is used as ONE recipient, never split on commas.
-    to: { name: customer.name, address: customer.email },
+    replyTo: { name: customer.name || customer.email, address: customer.email },
     subject,
     text,
     html,
   });
-
-  if (usingEthereal) {
-    console.log(`Email preview for order #${order.order_id}: ${nodemailer.getTestMessageUrl(info)}`);
-  }
-  return info;
+  logPreview(`shop, ${order.reference}`, info);
 }
 
-module.exports = { sendOrderConfirmation, buildOrderEmail };
+/** Sends the customer's copy. The caller decides what to do if this throws. */
+async function sendCustomerEmail(customer, order) {
+  const transporter = await getTransporter();
+  const { subject, text, html } = buildCustomerEmail(customer, order);
+  const info = await transporter.sendMail({
+    from: process.env.MAIL_FROM || `${SHOP_NAME} <orders@drnos.com>`,
+    to: { name: customer.name || customer.email, address: customer.email },
+    subject,
+    text,
+    html,
+  });
+  logPreview(`customer, ${order.reference}`, info);
+}
+
+module.exports = { sendStoreEmail, sendCustomerEmail, buildStoreEmail, buildCustomerEmail };
