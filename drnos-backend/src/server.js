@@ -1,10 +1,19 @@
 // Entry point: starts the HTTP server.
 require('dotenv').config({ quiet: true });
 const app = require('./app');
+const { getCatalog } = require('./services/catalogFile');
 
-// Tokens cannot be signed without a secret, so refuse to start.
-if (!process.env.JWT_SECRET) {
-  console.error('JWT_SECRET is missing in .env');
+// With a real mail server the shop's address must be set, or orders would go nowhere.
+if (process.env.SMTP_HOST && !process.env.STORE_EMAIL) {
+  console.error('STORE_EMAIL is missing in .env (the address that receives the orders)');
+  process.exit(1);
+}
+
+// Fail early if the catalog file is missing or unreadable.
+try {
+  console.log(`Catalog: ${getCatalog().size} items loaded from the CSV`);
+} catch (err) {
+  console.error(`Cannot read the catalog CSV: ${err.message}`);
   process.exit(1);
 }
 

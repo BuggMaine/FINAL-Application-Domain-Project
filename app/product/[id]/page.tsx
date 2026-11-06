@@ -4,6 +4,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { useApp } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 
 function ProductDetailContent() {
@@ -14,6 +15,7 @@ function ProductDetailContent() {
   
   const params = useParams(); // Get the product ID from the URL parameters
   const router = useRouter(); // Get the router object for navigation
+  const { addToCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
   const id = params.id as string; // Extract the product ID from the parameters
 
   useEffect(() => {
@@ -187,7 +189,8 @@ function ProductDetailContent() {
 
 
           {/* Shopping Cart Icon */}
-          <svg
+          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
+            <svg
             xmlns="http://www.w3.org/2000/svg"
             className="h-6 w-6"
             fill="none"
@@ -201,6 +204,12 @@ function ProductDetailContent() {
               d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
             />
           </svg>
+            {itemCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
+                {itemCount}
+              </span>
+            )}
+          </button>
         </div>
 
         <div className="mt-2.5 relative w-full max-w-lg mx-auto">
@@ -216,8 +225,9 @@ function ProductDetailContent() {
 
       {/* White Subheader Bar directly underneath search bar */}
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
-        <span>Items: 0</span>
-        <span>Total: $0.00</span>
+        <span>Items: {itemCount}</span>
+        <span>Qty: {totalQty}</span>
+        <span>Total: ${total.toFixed(2)}</span>
       </div>
 
 
@@ -246,7 +256,7 @@ function ProductDetailContent() {
           </div>
 
           <button
-            onClick={() => console.log(`Added ${product.title} to cart`)}
+            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage })}
             className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
           >
             Add to Cart

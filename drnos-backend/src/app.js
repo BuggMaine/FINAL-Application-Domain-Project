@@ -3,29 +3,21 @@
 require('dotenv').config({ quiet: true });
 const express = require('express');
 const cors = require('cors');
-const authRoutes = require('./routes/auth');
-const comicsRoutes = require('./routes/comics');
 const ordersRoutes = require('./routes/orders');
-const adminComicsRoutes = require('./routes/adminComics');
-const adminOrdersRoutes = require('./routes/adminOrders');
 
 const app = express();
 app.disable('x-powered-by'); // do not advertise which framework the server uses
 
-// Only the frontend may call this API from a browser.
+// Only the front end may call this API from a browser.
 app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' }));
-app.use(express.json());
+app.use(express.json({ limit: '50kb' })); // an order is tiny
 
 // ---- Routes ----
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.use('/api/auth', authRoutes);
-app.use('/api', comicsRoutes); // /api/comics, /api/filters, /api/authors
 app.use('/api/orders', ordersRoutes);
-app.use('/api/admin/comics', adminComicsRoutes);
-app.use('/api/admin/orders', adminOrdersRoutes);
 
 // Unknown routes
 app.use((req, res) => {
@@ -41,9 +33,12 @@ app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Request body is not valid JSON' });
   }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request is too large' });
+  }
 
   const status = err.status || 500;
-  if (status >= 500) {
+  if (status >= 500 && status !== 502) {
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });
   }

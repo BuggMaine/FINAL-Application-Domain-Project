@@ -1,137 +1,108 @@
-// Customer order routes: place an order, list my orders.
+// POST /api/orders: complete an order. Stateless: nothing is written to disk or a database.
+//
+// The browser sends { email, name?, items: [{ id (SKU), quantity }] }. Title and price are
+// looked up in the CSV here, so the browser cannot change a price. Then two emails go out
+// (shop first, then the customer's copy) and the customer gets a reference number back.
+const crypto = require('crypto');
 const express = require('express');
-const pool = require('../config/db');
 const asyncHandler = require('../utils/asyncHandler');
-const { authenticate, requireRole } = require('../middleware/auth');
-const { httpError, parsePositiveInt } = require('../utils/validation');
-const { sendOrderConfirmation } = require('../services/emailService');
-const { attachItems } = require('../utils/orderItems');
+const { isNonEmptyString, normalizeEmail, isValidEmail, httpError } = require('../utils/validation');
+const { rateLimit } = require('../utils/rateLimit');
+const { getCatalog } = require('../services/catalogFile');
+const { sendStoreEmail, sendCustomerEmail } = require('../services/emailService');
 
 const router = express.Router();
 
-const MAX_QUANTITY = 99;
+const MAX_LINES = 100;
+const MAX_QTY = 99;
+const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I, easy to read over the phone
 
-// Checks the request items and merges duplicate catalog_ids by adding their quantities.
-// Returns [{ catalog_id, quantity }] in the order the comics first appeared.
-function validateAndMergeItems(items) {
-  if (!Array.isArray(items) || items.length === 0) {
-    throw httpError(400, 'items must be a non-empty array');
-  }
-
-  const merged = new Map(); // catalog_id -> quantity
-  items.forEach((item, i) => {
-    if (!item || typeof item !== 'object') throw httpError(400, `items[${i}] must be an object`);
-
-    const catalogId = parsePositiveInt(item.catalog_id);
-    if (catalogId === null) throw httpError(400, `items[${i}].catalog_id must be a positive whole number`);
-
-    const quantity = parsePositiveInt(item.quantity);
-    if (quantity === null || quantity > MAX_QUANTITY) {
-      throw httpError(400, `items[${i}].quantity must be a whole number from 1 to ${MAX_QUANTITY}`);
-    }
-
-    merged.set(catalogId, (merged.get(catalogId) || 0) + quantity);
-  });
-
-  for (const [catalogId, quantity] of merged) {
-    if (quantity > MAX_QUANTITY) {
-      throw httpError(400, `Total quantity for catalog_id ${catalogId} must be at most ${MAX_QUANTITY}`);
-    }
-  }
-
-  return [...merged].map(([catalog_id, quantity]) => ({ catalog_id, quantity }));
+// e.g. DN-261106-7QK2. Only a label for the emails; it is not stored, so it is not unique forever.
+function makeReference(date) {
+  const yymmdd = date.toISOString().slice(2, 10).replace(/-/g, '');
+  let suffix = '';
+  for (let i = 0; i < 4; i++) suffix += REF_CHARS[crypto.randomInt(REF_CHARS.length)];
+  return `DN-${yymmdd}-${suffix}`;
 }
 
-// POST /api/orders   body: { items: [{ catalog_id, quantity }] }
-router.post('/', authenticate, requireRole('customer'), asyncHandler(async (req, res) => {
-  const requestedItems = validateAndMergeItems(req.body && req.body.items);
+function centsTotal(items) {
+  const cents = items
+    .filter((i) => i.unit_price !== null)
+    .reduce((sum, i) => sum + Math.round(i.unit_price * 100) * i.quantity, 0);
+  return cents / 100;
+}
 
-  const customerResult = await pool.query('SELECT cus_id, name, email FROM customer WHERE cus_id = $1', [req.user.id]);
-  if (customerResult.rows.length === 0) throw httpError(401, 'Account not found, please log in again');
-  const customer = customerResult.rows[0];
+router.post(
+  '/',
+  rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }),
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
 
-  // ---- Save the order in ONE transaction ----
-  const client = await pool.connect();
-  let order;
-  let items;
-  try {
-    await client.query('BEGIN');
+    const email = normalizeEmail(body.email);
+    if (!isValidEmail(email) || email.length > 150) throw httpError(400, 'Enter a valid email address, like name@example.com');
 
-    // Look up all requested comics at once.
-    const ids = requestedItems.map((item) => item.catalog_id);
-    const comicsResult = await client.query(
-      `SELECT catalog_id, title, issue_number, price, cover_image_url, is_active
-       FROM catalog WHERE catalog_id = ANY($1::int[])`,
-      [ids]
-    );
-    const comics = new Map(comicsResult.rows.map((c) => [c.catalog_id, c]));
-
-    const unknownIds = ids.filter((id) => !comics.has(id));
-    if (unknownIds.length > 0) throw httpError(400, `Comic not found: catalog_id ${unknownIds.join(', ')}`);
-
-    const hiddenIds = ids.filter((id) => !comics.get(id).is_active);
-    if (hiddenIds.length > 0) throw httpError(400, `Comic no longer available: catalog_id ${hiddenIds.join(', ')}`);
-
-    const orderResult = await client.query(
-      `INSERT INTO orders (cus_id) VALUES ($1)
-       RETURNING order_id, cus_id, order_date, status, receipt_sent`,
-      [customer.cus_id]
-    );
-    order = orderResult.rows[0];
-
-    // unit_price = the comic's price right now (null if price on request).
-    items = [];
-    for (const { catalog_id, quantity } of requestedItems) {
-      const comic = comics.get(catalog_id);
-      const itemResult = await client.query(
-        `INSERT INTO order_item (order_id, catalog_id, quantity, unit_price)
-         VALUES ($1, $2, $3, $4)
-         RETURNING order_item_id`,
-        [order.order_id, catalog_id, quantity, comic.price]
-      );
-      items.push({
-        order_item_id: itemResult.rows[0].order_item_id,
-        catalog_id,
-        title: comic.title,
-        issue_number: comic.issue_number,
-        quantity,
-        unit_price: comic.price,
-        cover_image_url: comic.cover_image_url,
-      });
+    let name = '';
+    if (body.name !== undefined && body.name !== null && body.name !== '') {
+      if (typeof body.name !== 'string') throw httpError(400, 'Name must be text');
+      name = body.name.replace(/[\r\n\t]+/g, ' ').trim();
+      if (name.length > 100) throw httpError(400, 'Name must be at most 100 characters');
     }
 
-    await client.query('COMMIT');
-  } catch (err) {
-    // If ROLLBACK also fails (e.g. the connection dropped), still report the original error.
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
-  }
+    if (!Array.isArray(body.items) || body.items.length === 0) throw httpError(400, 'Your cart is empty');
+    if (body.items.length > MAX_LINES) throw httpError(400, `An order can have at most ${MAX_LINES} different items`);
 
-  // ---- After the commit: send the email. A failure here never fails the order. ----
-  try {
-    await sendOrderConfirmation(customer, order, items);
-    await pool.query('UPDATE orders SET receipt_sent = TRUE WHERE order_id = $1', [order.order_id]);
-    order.receipt_sent = true;
-  } catch (err) {
-    // Some network errors (AggregateError) have an empty message and list the reasons in err.errors.
-    const reason = err.message || (err.errors || []).map((e) => e.message).join('; ') || err.code;
-    console.error(`Order #${order.order_id} saved, but the confirmation email failed: ${reason}`);
-  }
+    // Merge repeated SKUs, then check quantities.
+    const wanted = new Map();
+    for (const line of body.items) {
+      if (!line || !isNonEmptyString(line.id)) throw httpError(400, 'Every item needs an id');
+      if (!Number.isInteger(line.quantity) || line.quantity < 1) throw httpError(400, 'Each quantity must be a whole number of 1 or more');
+      const id = line.id.trim();
+      wanted.set(id, (wanted.get(id) || 0) + line.quantity);
+    }
+    for (const [id, qty] of wanted) {
+      if (qty > MAX_QTY) throw httpError(400, `You can order at most ${MAX_QTY} of one item (${id})`);
+    }
 
-  res.status(201).json({ ...order, items });
-}));
+    // Look every item up in the catalog file.
+    const catalog = getCatalog();
+    const missing = [...wanted.keys()].filter((id) => !catalog.has(id));
+    if (missing.length > 0) {
+      throw httpError(400, `No longer in the catalog: ${missing.slice(0, 5).join(', ')}. Remove ${missing.length === 1 ? 'it' : 'them'} from your cart and try again.`);
+    }
+    const items = [...wanted].map(([id, quantity]) => {
+      const entry = catalog.get(id);
+      return { id, title: entry.title, quantity, unit_price: entry.price };
+    });
 
-// GET /api/orders/mine  - the logged-in customer's orders, newest first, each with its items.
-router.get('/mine', authenticate, requireRole('customer'), asyncHandler(async (req, res) => {
-  const ordersResult = await pool.query(
-    `SELECT order_id, cus_id, order_date, status, receipt_sent
-     FROM orders WHERE cus_id = $1
-     ORDER BY order_date DESC, order_id DESC`,
-    [req.user.id]
-  );
-  res.json(await attachItems(ordersResult.rows));
-}));
+    const placedAt = new Date();
+    const order = { reference: makeReference(placedAt), placedAt, items, total: centsTotal(items) };
+    const customer = { name, email };
+
+    // 1. The shop. If this fails the order would be lost, so tell the customer to retry.
+    try {
+      await sendStoreEmail(customer, order);
+    } catch (err) {
+      console.error(`Order ${order.reference}: could not email the shop: ${err.message}`);
+      throw httpError(502, 'We could not send your order to the shop. Nothing was ordered. Please try again in a few minutes.');
+    }
+
+    // 2. The customer's copy. The shop already has the order, so a failure here is not fatal.
+    let receiptSent = true;
+    try {
+      await sendCustomerEmail(customer, order);
+    } catch (err) {
+      receiptSent = false;
+      console.error(`Order ${order.reference}: shop was emailed, customer copy failed: ${err.message}`);
+    }
+
+    console.log(`Order ${order.reference}: ${items.length} item(s), receipt ${receiptSent ? 'sent' : 'NOT sent'}`); // no customer details are logged
+    res.status(201).json({
+      reference: order.reference,
+      receipt_sent: receiptSent,
+      items: items.map(({ id, title, quantity, unit_price }) => ({ id, title, quantity, unit_price })),
+      total: order.total,
+    });
+  })
+);
 
 module.exports = router;
