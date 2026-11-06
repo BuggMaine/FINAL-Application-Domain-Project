@@ -1,26 +1,51 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { catalogDatabase } from '@/app/data/catalog';
+import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 
 export default function MenuPage() {
-  //  State & Navigation Hooks 
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const router = useRouter();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
+  const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
+  const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
+  const router = useRouter(); // Next.js router for navigation
 
-  // Handlers 
-  const handleLogout = (e: React.MouseEvent) => {
+  // Load the 4 random CSV items saved during sign-in
+  useEffect(() => {
+    async function loadFeatured() {
+      const stored = sessionStorage.getItem('featuredItems'); // Retrieve the featured items from session storage
+      if (stored) { // If there are stored items, parse and set them to state
+        try {
+          setFeaturedItems(JSON.parse(stored));
+          return;
+        } catch (err) {
+          // If parse fails, fallback to loading fresh CSV data below
+        }
+      }
+
+      // Fallback: Fetch directly from CSV if accessed without fresh sign-in session
+      const fullCatalog = await getCatalogFromCSV();
+      if (fullCatalog.length > 0) {
+        const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
+        const selected = shuffled.slice(0, 4);
+        setFeaturedItems(selected);
+      }
+    }
+
+    loadFeatured();
+  }, []);
+
+  const handleLogout = (e: React.MouseEvent) => { // Handle user logout by clearing session storage and redirecting to the home page
     e.preventDefault();
     sessionStorage.removeItem('userEmail');
+    sessionStorage.removeItem('featuredItems');
     window.location.href = '/';
   };
 
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
       
-      {/* Sidebar and dark colored backdrop */}
+      {/* Sidebar Overlay */}
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -28,12 +53,12 @@ export default function MenuPage() {
         />
       )}
 
+      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Sidebar Header */}
         <div className="p-4 relative border-b border-slate-100">
           <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
             Store Information
@@ -47,9 +72,7 @@ export default function MenuPage() {
           </button>
         </div>
 
-        {/* Sidebar Body Content */}
         <div className="p-3 space-y-3 box-border">
-          {/* Store Hours Card */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-gray-500 text-[11px] font-semibold text-left">
               Store Hours
@@ -60,9 +83,10 @@ export default function MenuPage() {
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
               Sunday: 12pm – 6pm
             </p>
+            <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
+              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.</p>
           </div>
 
-          {/* Contact Information Card */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-gray-500 text-[11px] font-semibold text-left">
               Contact Us
@@ -70,26 +94,22 @@ export default function MenuPage() {
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
               Phone: (404) 633-4030
             </p>
-            
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
               Phone: (678) 903-3705
             </p>
-
             <p className="text-left">
-            <a
-              href="mailto:manager@drnos.com"
-              className="text-[#1b2a4a] text-[13px] font-medium break-all hover:underline hover:text-blue-600"
-            >
+              <a
+                href="mailto:manager@drnos.com"
+                className="text-blue-600 text-[13px] font-medium break-all hover:underline hover:text-blue-600"
+              >
                 manager@drnos.com
-            </a>
+              </a>
             </p>
-
             <p className="text-left text-[12px] text-slate-500 font-normal">
               3372 Canton Rd #104, Marietta GA 300066
             </p>
           </div>
 
-          {/* Special Deals Callout Box */}
           <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-black text-[11px] font-bold text-center">
               Online Deals
@@ -99,7 +119,6 @@ export default function MenuPage() {
             </p>
           </div>
 
-          {/* Navigation & Action Links */}
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
@@ -131,10 +150,9 @@ export default function MenuPage() {
         </div>
       </aside>
 
-      {/* Top header and search bar */}
+      {/* Header */}
       <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
         <div className="flex items-center justify-between relative">
-          {/* Hamburger Sidebar Trigger */}
           <button
             onClick={() => setIsSidebarOpen(true)}
             className="text-white text-xl p-1 focus:outline-none"
@@ -143,11 +161,12 @@ export default function MenuPage() {
             ☰
           </button>
 
-          {/* Brand Title */}
-          <h1 className="font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-            Dr. No's
-          </h1>
 
+        <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
+          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+        </h1>
+
+          {/* Shopping Cart Icon */ }
           <svg
             xmlns="http://www.w3.org/2000/svg"
             className="h-6 w-6"
@@ -161,10 +180,9 @@ export default function MenuPage() {
               strokeLinejoin="round"
               d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
             />
-          </svg>   
+          </svg>
         </div>
 
-        {/* Live Search Input */}
         <div className="mt-2.5 relative w-full max-w-lg mx-auto">
           <input
             type="text"
@@ -182,15 +200,15 @@ export default function MenuPage() {
         <span>Total: $0.00</span>
       </div>
 
-      {/* Main content */}
+      {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
         <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight text-center">
           Featured Items
         </h2>
 
-        {/* Product Cards Grid */}
+        {/* Dynamic Featured Items from CSV */}
         <div className="grid grid-cols-1 gap-4">
-          {catalogDatabase.map((item) => (
+          {featuredItems.map((item) => (
             <div
               key={item.id}
               onClick={() => router.push(`/product/${item.id}`)}
@@ -217,7 +235,7 @@ export default function MenuPage() {
           ))}
         </div>
 
-        {/* Red Catalog Download Button */}
+        {/* Catalog Link */}
         <div className="w-full pt-2">
           <a
             href="/catalog.csv"

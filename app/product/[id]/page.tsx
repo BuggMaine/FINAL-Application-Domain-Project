@@ -1,26 +1,71 @@
+// This is the product detail page for a specific product based on its ID.
+
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { catalogDatabase } from '@/app/data/catalog';
+import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 
 function ProductDetailContent() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const params = useParams();
-  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState(''); // State for the search input
+  const [product, setProduct] = useState<Product | null>(null); // State for the product details
+  const [loading, setLoading] = useState(true); // State to track loading status
+  
+  const params = useParams(); // Get the product ID from the URL parameters
+  const router = useRouter(); // Get the router object for navigation
+  const id = params.id as string; // Extract the product ID from the parameters
 
-  const handleLogout = (e: React.MouseEvent) => {
+  useEffect(() => {
+    async function loadProduct() {
+      try {
+        const catalog = await getCatalogFromCSV(); // Fetch the catalog data from the CSV file
+        const found = catalog.find((item) => item.id === id); // Find the product with the matching ID
+        setProduct(found || null);
+      } catch (err) {
+        console.error('Error loading product details:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    // Only load the product if an ID is present
+    if (id) {
+      loadProduct();
+    }
+  }, [id]);
+
+  const handleLogout = (e: React.MouseEvent) => { // Handle the logout action
     e.preventDefault();
-    sessionStorage.removeItem('userEmail');
+    sessionStorage.clear();
     window.location.href = '/';
   };
 
-  const product = catalogDatabase.find((p) => p.id === params.id);
+  if (loading) {
+    return (
+      <div className="bg-blue-400 min-h-screen flex items-center justify-center text-white font-semibold">
+        Loading product details...
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="bg-blue-400 min-h-screen p-5 text-center text-white space-y-4">
+        <h2 className="text-2xl font-bold">Product Not Found</h2>
+        <button
+          onClick={() => router.push('/mainMenu')}
+          className="bg-red-600 text-white font-bold py-2 px-4 rounded-md hover:bg-red-500"
+        >
+          Back to Menu
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      {/* Sidebar overlay */}
+     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
+      
+      {/* Sidebar Overlay */}
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -48,7 +93,6 @@ function ProductDetailContent() {
         </div>
 
         <div className="p-3 space-y-3 box-border">
-          {/* Hours */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-gray-500 text-[11px] font-semibold text-left">
               Store Hours
@@ -59,9 +103,10 @@ function ProductDetailContent() {
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
               Sunday: 12pm – 6pm
             </p>
+            <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
+              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.</p>
           </div>
 
-          {/* Contact */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-gray-500 text-[11px] font-semibold text-left">
               Contact Us
@@ -69,26 +114,22 @@ function ProductDetailContent() {
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
               Phone: (404) 633-4030
             </p>
-            
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
               Phone: (678) 903-3705
             </p>
-
             <p className="text-left">
               <a
                 href="mailto:manager@drnos.com"
-                className="text-[#1b2a4a] text-[13px] font-medium break-all hover:underline hover:text-blue-600"
+                className="text-blue-600 text-[13px] font-medium break-all hover:underline hover:text-blue-600"
               >
                 manager@drnos.com
               </a>
             </p>
-
             <p className="text-left text-[12px] text-slate-500 font-normal">
               3372 Canton Rd #104, Marietta GA 300066
             </p>
           </div>
 
-          {/* Deals */}
           <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-black text-[11px] font-bold text-center">
               Online Deals
@@ -98,7 +139,6 @@ function ProductDetailContent() {
             </p>
           </div>
 
-          {/* Actions */}
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
@@ -141,33 +181,26 @@ function ProductDetailContent() {
             ☰
           </button>
 
-          <h1
-            onClick={() => router.push('/mainMenu')}
-            className="font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap cursor-pointer"
-          >
-            Dr. No's
-          </h1>
+        <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
+          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+        </h1>
 
-          <button
-            onClick={() => console.log('Cart clicked')}
-            className="text-white p-1.5 hover:bg-slate-800 rounded-xl transition relative flex items-center justify-center"
-            aria-label="Shopping Cart"
+
+          {/* Shopping Cart Icon */}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-6 w-6"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-              />
-            </svg>
-          </button>
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+            />
+          </svg>
         </div>
 
         <div className="mt-2.5 relative w-full max-w-lg mx-auto">
@@ -181,62 +214,51 @@ function ProductDetailContent() {
         </div>
       </header>
 
-      {/* White Subheader Bar */}
+      {/* White Subheader Bar directly underneath search bar */}
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: 0</span>
         <span>Total: $0.00</span>
       </div>
 
-      {/* Main product view */}
-      <main className="p-5 max-w-md mx-auto text-left space-y-4 pb-12 mt-2">
-        {!product ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-3 shadow-md">
-            <h2 className="text-lg font-bold text-[#1b2a4a]">Product Not Found</h2>
-            <p className="text-slate-500 text-xs">
-              The item you are looking for does not exist in our catalog.
+
+      {/* Main Content */}
+      <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2 pb-12">
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+          <div className="space-y-1 text-left">
+            <h2 className="text-[#1b2a4a] text-xl text-center font-bold">{product.title}</h2> {/* Display the product title */}
+            <p className="text-slate-500 text-md text-center font-medium">by {product.author || 'Unknown'}</p> {/* Display the product author */}
+                {product.coverImage && (
+        <img 
+          src={product.coverImage} 
+          alt={product.title} 
+          className="mx-auto h-48 w-auto object-contain rounded-md"
+        />
+      )}
+            <p className="text-emerald-600 font-bold text-lg pt-1 text-center"> {/* Display the product price formatted to two decimal places */}
+              ${product.price.toFixed(2)}
             </p>
           </div>
-        ) : (
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-md space-y-4">
-            {product.coverImage && (
-              <img
-                src={product.coverImage}
-                alt={product.title}
-                className="w-full h-64 object-contain rounded-xl bg-slate-50 border border-slate-100"
-              />
-            )}
 
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold text-[#1b2a4a]">{product.title}</h2>
-              <p className="text-slate-500 text-xs font-medium">by {product.author}</p>
-              <p className="text-emerald-600 font-bold text-lg pt-1">
-                ${product.price.toFixed(2)}
-              </p>
-            </div>
-
-            <div className="border-t border-slate-100 pt-3">
-              <p className="text-slate-700 text-xs leading-relaxed">
-                {product.description}
-              </p>
-            </div>
-
-            <button
-              onClick={() => console.log(`Added ${product.title} to cart`)}
-              className="w-full bg-[#1b2a4a] text-white font-semibold py-3 px-4 rounded-xl text-sm transition hover:bg-slate-800 active:scale-[0.98]"
-            >
-              Add to Cart
-            </button>
+          <div className="border-t border-slate-100 pt-3 text-slate-700 text-sm space-y-2">
+            <p className="font-semibold text-xs text-slate-400 uppercase tracking-wider">Description</p>
+            <p className="leading-relaxed">{product.description || 'No description available for this item.'}</p>
           </div>
-        )}
 
-        {/* Back to menu button */}
-        <div className="w-full pt-1">
           <button
-            onClick={() => router.back()}
-            className="w-full bg-[#1b2a4a] hover:bg-slate-800 text-white font-semibold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md"
+            onClick={() => console.log(`Added ${product.title} to cart`)}
+            className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
           >
-            ← Back
+            Add to Cart
           </button>
+
+                  <button
+          onClick={() => router.push('/mainMenu')}
+          className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
+        >
+          ← Back to Menu
+        </button>
+
         </div>
       </main>
     </div>
@@ -245,13 +267,7 @@ function ProductDetailContent() {
 
 export default function ProductDetailPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="bg-blue-400 min-h-screen flex items-center justify-center text-white">
-          Loading product details...
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="bg-blue-400 min-h-screen text-white p-5">Loading...</div>}>
       <ProductDetailContent />
     </Suspense>
   );
