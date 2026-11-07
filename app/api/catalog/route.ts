@@ -58,6 +58,7 @@ export async function GET() {
         title: row[2] || 'Unknown Title',
         author: row[3] || 'Unknown Author',
         illustrator: row[4] || 'Unknown Illustrator',
+        publisher: row[6] || 'Unknown Publisher',
         type: row[5] || 'Unknown Type',
         description: row[7] || 'No description available.',
         price: isNaN(parseFloat(row[8])) ? 0.00 : parseFloat(row[8]),

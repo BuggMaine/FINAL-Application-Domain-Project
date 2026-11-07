@@ -184,7 +184,9 @@ function ProductDetailContent() {
           </button>
 
         <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+          <a href="/mainMenu">
+            <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+          </a>
         </h1>
 
 
@@ -235,6 +237,14 @@ function ProductDetailContent() {
       <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2 pb-12">
 
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+
+          <button
+            onClick={() => router.back()}
+            className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
+          >
+            ← Back
+          </button>
+
           <div className="space-y-1 text-left">
             <h2 className="text-[#1b2a4a] text-xl text-center font-bold">{product.title}</h2> {/* Display the product title */}
             <p className="text-slate-500 text-md text-center font-medium">by {product.author || 'Unknown'}</p> {/* Display the product author */}
@@ -248,12 +258,20 @@ function ProductDetailContent() {
             <p className="text-emerald-600 font-bold text-lg pt-1 text-center"> {/* Display the product price formatted to two decimal places */}
               ${product.price.toFixed(2)}
             </p>
+
+            <p className="text-slate-500 text-xs text-center">Issue: {product.issue || 'Unknown'}</p>
+            <p className="text-slate-500 text-xs text-center">Publisher: {product.publisher || 'Unknown'}</p>
           </div>
 
           <div className="border-t border-slate-100 pt-3 text-slate-700 text-sm space-y-2">
             <p className="font-semibold text-xs text-slate-400 uppercase tracking-wider">Description</p>
             <p className="leading-relaxed">{product.description || 'No description available for this item.'}</p>
           </div>
+
+
+{/* this will be the space for quantity adjustment */}
+
+
 
           <button
             onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage })}
