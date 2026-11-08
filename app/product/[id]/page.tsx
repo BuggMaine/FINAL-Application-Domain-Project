@@ -12,7 +12,7 @@ function ProductDetailContent() {
   const [searchQuery, setSearchQuery] = useState(''); // State for the search input
   const [product, setProduct] = useState<Product | null>(null); // State for the product details
   const [loading, setLoading] = useState(true); // State to track loading status
-  
+  const [quantity, setQuantity] = useState(1); // State for the product quantity
   const params = useParams(); // Get the product ID from the URL parameters
   const router = useRouter(); // Get the router object for navigation
   const { addToCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
@@ -268,25 +268,46 @@ function ProductDetailContent() {
             <p className="leading-relaxed">{product.description || 'No description available for this item.'}</p>
           </div>
 
+{/* Quantity Adjustment Section */}
+          <div className="flex items-center justify-center gap-3 py-2">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quantity:</span>
+            <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden shadow-sm">
+              <button
+                onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                className="px-3 py-1 text-slate-700 hover:bg-slate-200 transition font-bold text-sm"
+              >
+                -
+              </button>
+              <span className="px-4 py-1 text-xs font-bold text-[#1b2a4a] bg-white min-w-[2.5rem] text-center">
+                {quantity}
+              </span>
+              <button
+                onClick={() => setQuantity((prev) => prev + 1)}
+                className="px-3 py-1 text-slate-700 hover:bg-slate-200 transition font-bold text-sm"
+              >
+                +
+              </button>
+            </div>
+          </div>
 
-{/* this will be the space for quantity adjustment */}
-
-
-
+          {/* Add to Cart Button passing the dynamic quantity */}
           <button
-            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage })}
+            onClick={() => {
+              addToCart(
+                {
+                  id: product.id,
+                  title: product.title,
+                  price: product.price,
+                  coverImage: product.coverImage,
+                },
+                quantity
+              );
+              setQuantity(1);
+            }}
             className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
           >
-            Add to Cart
+            Add to Cart ({quantity})
           </button>
-
-                  <button
-          onClick={() => router.push('/mainMenu')}
-          className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
-        >
-          ← Back to Menu
-        </button>
-
         </div>
       </main>
     </div>

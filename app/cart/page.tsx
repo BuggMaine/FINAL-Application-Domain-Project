@@ -8,7 +8,8 @@ import { OrderReceipt, submitOrder } from '@/app/lib/api';
 
 export default function CartPage() {
   const router = useRouter();
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total } = useApp();
+  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty } = useApp();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,7 +21,11 @@ export default function CartPage() {
     setError('');
     setBusy(true);
     try {
-      const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => ({ id: l.id, quantity: l.quantity })));
+      const receipt = await submitOrder(
+        email.trim(),
+        name.trim(),
+        cart.map((l) => ({ id: l.id, quantity: l.quantity }))
+      );
       clearCart();
       setEmail('');
       setName('');
@@ -32,17 +37,133 @@ export default function CartPage() {
     }
   };
 
+  const handleLogout = (e: React.MouseEvent) => {
+    e.preventDefault();
+    sessionStorage.removeItem('userEmail');
+    sessionStorage.removeItem('featuredItems');
+    window.location.href = '/';
+  };
+
   const piCount = done ? done.items.filter((i) => i.unit_price === null).length : 0;
 
   return (
-    <div className="bg-blue-400 min-h-screen">
+    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
+      
+      {/* Sidebar Overlay */}
+      {isSidebarOpen && (
+        <div
+          onClick={() => setIsSidebarOpen(false)}
+          className="fixed inset-0 bg-black/25 backdrop-blur-sm z-40 transition-all"
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="p-4 relative border-b border-slate-100">
+          <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
+            Store Information
+          </h2>
+          <button
+            onClick={() => setIsSidebarOpen(false)}
+            className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
+            aria-label="Close Sidebar"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="p-3 space-y-3 box-border">
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            <p className="text-gray-500 text-[11px] font-semibold text-left">
+              Store Hours
+            </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Mon – Sat: 11am – 8pm
+            </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Sunday: 12pm – 6pm
+            </p>
+            <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
+              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.</p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            <p className="text-gray-500 text-[11px] font-semibold text-left">
+              Contact Us
+            </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Phone: (404) 633-4030
+            </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Phone: (678) 903-3705
+            </p>
+            <p className="text-left">
+              <a
+                href="mailto:manager@drnos.com"
+                className="text-blue-600 text-[13px] font-medium break-all hover:underline hover:text-blue-600"
+              >
+                manager@drnos.com
+              </a>
+            </p>
+            <p className="text-left text-[12px] text-slate-500 font-normal">
+              3372 Canton Rd #104, Marietta GA 300066
+            </p>
+          </div>
+
+          <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            <p className="text-black text-[11px] font-bold text-center">
+              Online Deals
+            </p>
+            <p className="text-black text-[12px] font-medium text-center">
+              Current mailing and order discounts show here.
+            </p>
+          </div>
+
+          <div className="space-y-2 pt-2">
+            <button
+              onClick={() => {
+                setIsSidebarOpen(false);
+                router.push('/mainMenu');
+              }}
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+            >
+              ← Back to Menu
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Header */}
       <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
-        <div className="flex items-center justify-center h-12">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12" />
+        <div className="flex items-center justify-between relative">
+          <button
+            onClick={() => setIsSidebarOpen(true)}
+            className="text-white text-xl p-1 focus:outline-none"
+            aria-label="Open Sidebar"
+          >
+            ☰
+          </button>
+
+          <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+          </h1>
+
         </div>
       </header>
 
+      {/* Main Content */}
       <main className="p-5 max-w-md mx-auto space-y-4 mt-2 pb-12">
         {done ? (
           <div className="bg-white rounded-2xl p-5 shadow-sm space-y-3 text-center">
@@ -67,10 +188,10 @@ export default function CartPage() {
           </div>
         ) : (
           <>
-            <h2 className="text-2xl font-bold text-[#1b2a4a] text-center">Your Cart</h2>
-
-            {ready && cart.length === 0 && <p className="text-white text-center font-semibold">Your cart is empty.</p>}
-
+            <div className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
+              <h2 className="text-2xl font-bold text-[#1b2a4a] text-center">Your Cart</h2>
+              {ready && cart.length === 0 && <p className="text-slate-700 text-center font-semibold">Your cart is empty.</p>}
+            </div>
             {cart.map((line) => (
               <div key={line.id} className="bg-white rounded-2xl p-3 shadow-sm space-y-1">
                 <p className="text-[#1b2a4a] text-sm font-semibold break-words">{line.title}</p>

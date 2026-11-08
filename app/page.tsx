@@ -46,6 +46,7 @@ export default function Home() {
         </div>
       </header>
 
+<div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4 mx-45">
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2">
         <form onSubmit={handleSubmit} className="space-y-4">
           <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight text-center">
@@ -74,8 +75,12 @@ export default function Home() {
           >
             Begin Order
           </button>
+          <p className="text-center text-xs text-slate-500">
+            By clicking this button, you agree that Dr. No's Comics and Games SuperStore may use your email to send and receive notifications regarding your order.
+          </p>
         </form>
       </main>
+    </div>
     </div>
   );
 }
