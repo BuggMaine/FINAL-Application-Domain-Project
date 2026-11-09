@@ -12,10 +12,10 @@ function ProductDetailContent() {
   const [searchQuery, setSearchQuery] = useState(''); // State for the search input
   const [product, setProduct] = useState<Product | null>(null); // State for the product details
   const [loading, setLoading] = useState(true); // State to track loading status
-  const [quantity, setQuantity] = useState(1); // State for the product quantity
+  
   const params = useParams(); // Get the product ID from the URL parameters
   const router = useRouter(); // Get the router object for navigation
-  const { addToCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
+  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
   const id = params.id as string; // Extract the product ID from the parameters
 
   useEffect(() => {
@@ -39,6 +39,7 @@ function ProductDetailContent() {
   const handleLogout = (e: React.MouseEvent) => { // Handle the logout action
     e.preventDefault();
     sessionStorage.clear();
+    resetCart(); // the next person to sign in starts with an empty cart
     window.location.href = '/';
   };
 
@@ -184,9 +185,7 @@ function ProductDetailContent() {
           </button>
 
         <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-          <a href="/mainMenu">
-            <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
-          </a>
+          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
         </h1>
 
 
@@ -237,14 +236,6 @@ function ProductDetailContent() {
       <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2 pb-12">
 
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-
-          <button
-            onClick={() => router.back()}
-            className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
-          >
-            ← Back
-          </button>
-
           <div className="space-y-1 text-left">
             <h2 className="text-[#1b2a4a] text-xl text-center font-bold">{product.title}</h2> {/* Display the product title */}
             <p className="text-slate-500 text-md text-center font-medium">by {product.author || 'Unknown'}</p> {/* Display the product author */}
@@ -258,9 +249,6 @@ function ProductDetailContent() {
             <p className="text-emerald-600 font-bold text-lg pt-1 text-center"> {/* Display the product price formatted to two decimal places */}
               ${product.price.toFixed(2)}
             </p>
-
-            <p className="text-slate-500 text-xs text-center">Issue: {product.issue || 'Unknown'}</p>
-            <p className="text-slate-500 text-xs text-center">Publisher: {product.publisher || 'Unknown'}</p>
           </div>
 
           <div className="border-t border-slate-100 pt-3 text-slate-700 text-sm space-y-2">
@@ -268,46 +256,20 @@ function ProductDetailContent() {
             <p className="leading-relaxed">{product.description || 'No description available for this item.'}</p>
           </div>
 
-{/* Quantity Adjustment Section */}
-          <div className="flex items-center justify-center gap-3 py-2">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quantity:</span>
-            <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden shadow-sm">
-              <button
-                onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
-                className="px-3 py-1 text-slate-700 hover:bg-slate-200 transition font-bold text-sm"
-              >
-                -
-              </button>
-              <span className="px-4 py-1 text-xs font-bold text-[#1b2a4a] bg-white min-w-[2.5rem] text-center">
-                {quantity}
-              </span>
-              <button
-                onClick={() => setQuantity((prev) => prev + 1)}
-                className="px-3 py-1 text-slate-700 hover:bg-slate-200 transition font-bold text-sm"
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          {/* Add to Cart Button passing the dynamic quantity */}
           <button
-            onClick={() => {
-              addToCart(
-                {
-                  id: product.id,
-                  title: product.title,
-                  price: product.price,
-                  coverImage: product.coverImage,
-                },
-                quantity
-              );
-              setQuantity(1);
-            }}
+            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage })}
             className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
           >
-            Add to Cart ({quantity})
+            Add to Cart
           </button>
+
+                  <button
+          onClick={() => router.push('/mainMenu')}
+          className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
+        >
+          ← Back to Menu
+        </button>
+
         </div>
       </main>
     </div>
