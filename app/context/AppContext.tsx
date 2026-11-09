@@ -1,7 +1,8 @@
 'use client';
 
-// The cart, shared by every page. It only lives in this browser (localStorage), never on the
-// server, and it holds no customer details. It is emptied when an order is completed.
+// The cart, shared by every page. It only lives in this browser TAB (sessionStorage), never on the
+// server, and it holds no customer details. Like the session email, it is emptied when the user
+// signs out, when the tab is closed, and when an order is completed.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { orderTotal } from '@/app/lib/api';
@@ -23,12 +24,13 @@ interface AppState {
   setQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
   clearCart: () => void;
+  resetCart: () => void; // empty the cart AND its saved copy right now (use before leaving the page, e.g. on Sign Out)
   itemCount: number; // different items
   totalQty: number;
   total: number;
 }
 
-const CART_KEY = 'drnos_cart';
+export const CART_KEY = 'drnos_cart';
 const MAX_QTY = 99; // the back end rejects more than 99 of one item
 
 const Ctx = createContext<AppState | null>(null);
@@ -37,12 +39,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
 
-  // localStorage only exists in the browser, so it is read after the first render
+  // sessionStorage only exists in the browser, so it is read after the first render
   // (reading it earlier would make the server and browser HTML differ).
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     try {
-      const raw = localStorage.getItem(CART_KEY);
+      const raw = sessionStorage.getItem(CART_KEY);
       if (raw) setCart(JSON.parse(raw));
     } catch { /* ignore a damaged cart */ }
     setReady(true);
@@ -51,7 +53,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* ignore */ }
+    try { sessionStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* ignore */ }
   }, [cart, ready]);
 
   const addToCart = useCallback((item: CartItemInfo, quantity = 1) => {
@@ -74,6 +76,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const removeFromCart = useCallback((id: string) => setCart((prev) => prev.filter((l) => l.id !== id)), []);
   const clearCart = useCallback(() => setCart([]), []);
+  const resetCart = useCallback(() => {
+    try { sessionStorage.removeItem(CART_KEY); } catch { /* ignore */ }
+    setCart([]);
+  }, []);
 
   const value = useMemo<AppState>(
     () => ({
@@ -83,11 +89,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setQuantity,
       removeFromCart,
       clearCart,
+      resetCart,
       itemCount: cart.length,
       totalQty: cart.reduce((s, l) => s + l.quantity, 0),
       total: orderTotal(cart),
     }),
-    [ready, cart, addToCart, setQuantity, removeFromCart, clearCart]
+    [ready, cart, addToCart, setQuantity, removeFromCart, clearCart, resetCart]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

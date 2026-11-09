@@ -10,7 +10,7 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { addToCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
+  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
 
   // Load the 4 random CSV items saved during sign-in
   useEffect(() => {
@@ -41,15 +41,8 @@ export default function MenuPage() {
     e.preventDefault();
     sessionStorage.removeItem('userEmail');
     sessionStorage.removeItem('featuredItems');
+    resetCart(); // the next person to sign in starts with an empty cart
     window.location.href = '/';
-  };
-
-  // Handle search submission to route to search page
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
-    }
   };
 
   return (
@@ -200,16 +193,15 @@ export default function MenuPage() {
           </button>
         </div>
 
-        {/* Connected Search Form */}
-        <form onSubmit={handleSearchSubmit} className="mt-2.5 relative w-full max-w-lg mx-auto">
+        <div className="mt-2.5 relative w-full max-w-lg mx-auto">
           <input
             type="text"
             className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
-            placeholder="Search comics and games..."
+            placeholder="Search comics, collectibles, items..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-        </form>
+        </div>
       </header>
 
       {/* White Subheader Bar */}
@@ -254,42 +246,14 @@ export default function MenuPage() {
           ))}
         </div>
 
-        {/* Catalog Links */}
-        <div className="w-full pt-2 flex flex-col gap-3">
+        {/* Catalog Link */}
+        <div className="w-full pt-2">
           <a
-            href="https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Panels-Catalog-PDF.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/catalog.csv"
             className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
           >
-            PRH (Marvel, IDW, Boom, and Dark Horse) Catalog
+            Catalog (Will link to catalog to view)
           </a>
-                    <a
-            href="https://media.lunardistribution.com/files/lunarmedia/stamp10232026105131_NextPhase_ISSUE59_NOV_FOR_JAN.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
-          >
-            Lunar: Next Phase (Includes DC, Image, Titan, and Mad Cave) Catalog
-          </a>
-
-            <a
-            href="https://media.lunardistribution.com/files/dc_connect_78.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
-          >
-            DC Comics Catalog
-          </a>
-          <a
-            href="https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Marvel-Catalog.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
-          >
-           Marvel Catalog
-          </a>
-
         </div>
       </main>
     </div>
