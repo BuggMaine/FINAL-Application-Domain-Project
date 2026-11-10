@@ -46,8 +46,8 @@ export default function Home() {
         </div>
       </header>
 
-<div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4 mx-45">
-      <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2">
+
+      <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2">
         <form onSubmit={handleSubmit} className="space-y-4">
           <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight text-center">
             Welcome to Dr. No's Comics and Games SuperStore
@@ -80,7 +80,6 @@ export default function Home() {
           </p>
         </form>
       </main>
-    </div>
     </div>
   );
 }

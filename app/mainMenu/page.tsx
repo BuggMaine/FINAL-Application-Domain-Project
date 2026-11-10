@@ -45,6 +45,15 @@ export default function MenuPage() {
     window.location.href = '/';
   };
 
+    // Handle search submission to route to search page
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
+    }
+  };
+
+
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
       
@@ -193,15 +202,19 @@ export default function MenuPage() {
           </button>
         </div>
 
+                {/* Connected Search Form */}
+        <form onSubmit={handleSearchSubmit} className="mt-2.5 relative w-full max-w-lg mx-auto">
+
         <div className="mt-2.5 relative w-full max-w-lg mx-auto">
           <input
             type="text"
             className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
-            placeholder="Search comics, collectibles, items..."
+            placeholder="Search comics and games..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
+        </form>
       </header>
 
       {/* White Subheader Bar */}
@@ -246,13 +259,40 @@ export default function MenuPage() {
           ))}
         </div>
 
-        {/* Catalog Link */}
-        <div className="w-full pt-2">
+  {/* Catalog Links */}
+        <div className="w-full pt-2 flex flex-col gap-3">
           <a
-            href="/catalog.csv"
+            href="https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Panels-Catalog-PDF.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
             className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
           >
-            Catalog (Will link to catalog to view)
+                        PRH (Marvel, IDW, Boom, and Dark Horse) Catalog
+          </a>
+          <a
+            href="https://media.lunardistribution.com/files/lunarmedia/stamp10232026105131_NextPhase_ISSUE59_NOV_FOR_JAN.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
+          >
+            Lunar: Next Phase (Includes DC, Image, Titan, and Mad Cave) Catalog
+          </a>
+
+            <a
+            href="https://media.lunardistribution.com/files/dc_connect_78.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
+          >
+            DC Comics Catalog
+          </a>
+          <a
+            href="https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Marvel-Catalog.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
+          >
+           Marvel Catalog
           </a>
         </div>
       </main>
