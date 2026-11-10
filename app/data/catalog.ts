@@ -11,6 +11,7 @@ export interface Product {
   price: number;
   coverImage?: string;
 }
+
 // Fetches the catalog data from the API route and returns it as an array of Product objects.
 export async function getCatalogFromCSV(): Promise<Product[]> {
   try {

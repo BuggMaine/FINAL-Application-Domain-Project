@@ -1,5 +1,3 @@
-// This is the product detail page for a specific product based on its ID.
-
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
@@ -9,20 +7,23 @@ import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 
 function ProductDetailContent() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState(''); // State for the search input
-  const [product, setProduct] = useState<Product | null>(null); // State for the product details
-  const [loading, setLoading] = useState(true); // State to track loading status
-    const [quantity, setQuantity] = useState(1); // State for the product quantity
-  const params = useParams(); // Get the product ID from the URL parameters
-  const router = useRouter(); // Get the router object for navigation
-  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
-  const id = params.id as string; // Extract the product ID from the parameters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [quantity, setQuantity] = useState(1);
+  
+  // Reading the ID from URL query string (?id=...)
+  const params = useParams();
+  const id = params.id as string;
+  
+  const router = useRouter();
+  const { addToCart, resetCart, itemCount, totalQty, total } = useApp();
 
   useEffect(() => {
     async function loadProduct() {
       try {
-        const catalog = await getCatalogFromCSV(); // Fetch the catalog data from the CSV file
-        const found = catalog.find((item) => item.id === id); // Find the product with the matching ID
+        const catalog = await getCatalogFromCSV();
+        const found = catalog.find((item) => String(item.id) === String(id));
         setProduct(found || null);
       } catch (err) {
         console.error('Error loading product details:', err);
@@ -30,17 +31,19 @@ function ProductDetailContent() {
         setLoading(false);
       }
     }
-    // Only load the product if an ID is present
+    
     if (id) {
       loadProduct();
+    } else {
+      setLoading(false);
     }
   }, [id]);
 
-  const handleLogout = (e: React.MouseEvent) => { // Handle the logout action
+  const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
     sessionStorage.clear();
-    resetCart(); // the next person to sign in starts with an empty cart
-    window.location.href = '/';
+    resetCart();
+    window.location.href = '/OrderApp/';
   };
 
   if (loading) {
@@ -66,8 +69,7 @@ function ProductDetailContent() {
   }
 
   return (
-     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      
+    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
       {/* Sidebar Overlay */}
       {isSidebarOpen && (
         <div
@@ -107,7 +109,8 @@ function ProductDetailContent() {
               Sunday: 12pm – 6pm
             </p>
             <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
-              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.</p>
+              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.
+            </p>
           </div>
 
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
@@ -145,8 +148,8 @@ function ProductDetailContent() {
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
+                router.push('/reoccurringOrder');
                 setIsSidebarOpen(false);
-                console.log('Reoccurring Orders clicked');
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
@@ -156,7 +159,6 @@ function ProductDetailContent() {
             <button
               onClick={() => {
                 setIsSidebarOpen(false);
-                console.log('Dev Team clicked');
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
@@ -184,27 +186,25 @@ function ProductDetailContent() {
             ☰
           </button>
 
-          <a href="/mainMenu">
-            <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+          <a href="/OrderApp/mainMenu">
+            <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" />
           </a>
 
-
-          {/* Shopping Cart Icon */}
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-6 w-6"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-            />
-          </svg>
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+              />
+            </svg>
             {itemCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
                 {itemCount}
@@ -224,19 +224,16 @@ function ProductDetailContent() {
         </div>
       </header>
 
-      {/* White Subheader Bar directly underneath search bar */}
+      {/* Subheader */}
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: {itemCount}</span>
         <span>Qty: {totalQty}</span>
         <span>Total: ${total.toFixed(2)}</span>
       </div>
 
-
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2 pb-12">
-
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-
           <button
             onClick={() => router.back()}
             className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
@@ -245,16 +242,16 @@ function ProductDetailContent() {
           </button>
 
           <div className="space-y-1 text-left">
-            <h2 className="text-[#1b2a4a] text-xl text-center font-bold">{product.title}</h2> {/* Display the product title */}
-            <p className="text-slate-500 text-md text-center font-medium">by {product.author || 'Unknown'}</p> {/* Display the product author */}
-                {product.coverImage && (
-        <img 
-          src={product.coverImage} 
-          alt={product.title} 
-          className="mx-auto h-48 w-auto object-contain rounded-md"
-        />
-      )}
-            <p className="text-emerald-600 font-bold text-lg pt-1 text-center"> {/* Display the product price formatted to two decimal places */}
+            <h2 className="text-[#1b2a4a] text-xl text-center font-bold">{product.title}</h2>
+            <p className="text-slate-500 text-md text-center font-medium">by {product.author || 'Unknown'}</p>
+            {product.coverImage && (
+              <img 
+                src={product.coverImage} 
+                alt={product.title} 
+                className="mx-auto h-48 w-auto object-contain rounded-md"
+              />
+            )}
+            <p className="text-emerald-600 font-bold text-lg pt-1 text-center">
               ${product.price.toFixed(2)}
             </p>
           </div>
@@ -262,13 +259,10 @@ function ProductDetailContent() {
           <div className="border-t border-slate-100 pt-3 text-slate-700 text-sm space-y-2">
             <p className="font-semibold text-xs text-slate-400 uppercase tracking-wider">Description</p>
             <p className="leading-relaxed">{product.description || 'No description available for this item.'}</p>
-
-                        <p className="text-slate-500 text-xs text-center">Issue: {product.issue || 'Unknown'}</p>
+            <p className="text-slate-500 text-xs text-center">Issue: {product.issue || 'Unknown'}</p>
             <p className="text-slate-500 text-xs text-center">Publisher: {product.publisher || 'Unknown'}</p>
-
           </div>
 
-          {/* Quantity Adjustment Section */}
           <div className="flex items-center justify-center gap-3 py-2">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quantity:</span>
             <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden shadow-sm">
@@ -290,22 +284,19 @@ function ProductDetailContent() {
             </div>
           </div>
 
-          {/* Add to Cart Button passing the dynamic quantity */}
+          <button
+            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage }, quantity)}
+            className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
+          >
+            Add to Cart ({quantity})
+          </button>
 
-<button
-  onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage }, quantity)}
-  className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
->
-  Add to Cart ({quantity})
-</button>
-
-                  <button
-          onClick={() => router.push('/mainMenu')}
-          className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
-        >
-          ← Back to Menu
-        </button>
-
+          <button
+            onClick={() => router.push('/mainMenu')}
+            className="text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
+          >
+            ← Back to Menu
+          </button>
         </div>
       </main>
     </div>

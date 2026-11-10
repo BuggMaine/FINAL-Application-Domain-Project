@@ -10,18 +10,28 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // the cart (see app/context/AppContext.tsx)
+  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
+
+  const handleRandomize = async () => {
+    const fullCatalog = await getCatalogFromCSV();
+    if (fullCatalog.length > 0) {
+      const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
+      const selected = shuffled.slice(0, 4);
+      setFeaturedItems(selected);
+      sessionStorage.setItem('featuredItems', JSON.stringify(selected));
+    }
+  };
 
   // Load the 4 random CSV items saved during sign-in
   useEffect(() => {
     async function loadFeatured() {
       const stored = sessionStorage.getItem('featuredItems'); // Retrieve the featured items from session storage
-      if (stored) { // If there are stored items, parse and set them to state
+      if (stored) {
         try {
           setFeaturedItems(JSON.parse(stored));
           return;
         } catch (err) {
-          // If parse fails, fallback to loading fresh CSV data below
+          // Fallback to loading fresh CSV data if parsing fails
         }
       }
 
@@ -37,15 +47,15 @@ export default function MenuPage() {
     loadFeatured();
   }, []);
 
-  const handleLogout = (e: React.MouseEvent) => { // Handle user logout by clearing session storage and redirecting to the home page
+  const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
     sessionStorage.removeItem('userEmail');
     sessionStorage.removeItem('featuredItems');
-    resetCart(); // the next person to sign in starts with an empty cart
+    resetCart(); // Reset cart state upon logout
     window.location.href = '/';
   };
 
-    // Handle search submission to route to search page
+  // Handle search submission to route to search page
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -53,10 +63,8 @@ export default function MenuPage() {
     }
   };
 
-
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      
       {/* Sidebar Overlay */}
       {isSidebarOpen && (
         <div
@@ -65,7 +73,7 @@ export default function MenuPage() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar Drawer */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -96,7 +104,8 @@ export default function MenuPage() {
               Sunday: 12pm – 6pm
             </p>
             <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
-              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.</p>
+              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.
+            </p>
           </div>
 
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
@@ -134,6 +143,7 @@ export default function MenuPage() {
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
+                router.push('/reoccurringOrder');
                 setIsSidebarOpen(false);
                 console.log('Reoccurring Orders clicked');
               }}
@@ -173,27 +183,26 @@ export default function MenuPage() {
             ☰
           </button>
 
+          <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
+            <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+          </h1>
 
-        <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
-        </h1>
-
-          {/* Shopping Cart Icon */ }
+          {/* Shopping Cart Icon */}
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-6 w-6"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-            />
-          </svg>
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+              />
+            </svg>
             {itemCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
                 {itemCount}
@@ -202,10 +211,8 @@ export default function MenuPage() {
           </button>
         </div>
 
-                {/* Connected Search Form */}
-        <form onSubmit={handleSearchSubmit} className="mt-2.5 relative w-full max-w-lg mx-auto">
-
-        <div className="mt-2.5 relative w-full max-w-lg mx-auto">
+        {/* Connected Search Form */}
+        <form onSubmit={handleSearchSubmit} className="mt-2.5 w-full max-w-lg mx-auto flex flex-col items-center gap-2">
           <input
             type="text"
             className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
@@ -213,7 +220,8 @@ export default function MenuPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-        </div>
+
+
         </form>
       </header>
 
@@ -226,9 +234,21 @@ export default function MenuPage() {
 
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
-        <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight text-center">
-          Featured Items
-        </h2>
+        <div className="text-center">
+          <div className="inline-flex items-center gap-3">
+            <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight">
+              Featured Items
+            </h2>
+
+            <button
+              type="button"
+              onClick={handleRandomize}
+              className="bg-[#1b2a4a] hover:bg-[#283e6d] text-white text-xs font-semibold py-1.5 px-3 rounded-xl transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
+            >
+              <span>🔄</span> Shuffle
+            </button>
+          </div>
+        </div>
 
         {/* Dynamic Featured Items from CSV */}
         <div className="grid grid-cols-1 gap-4">
@@ -259,15 +279,18 @@ export default function MenuPage() {
           ))}
         </div>
 
-  {/* Catalog Links */}
-        <div className="w-full pt-2 flex flex-col gap-3">
+        {/* External Catalog PDF Links */}
+        <div className="w-full pt-2 flex flex-col gap-3 text-center">
+          <header>
+            <h1 className="text-lg font-bold text-[#1b2a4a]">Catalogs:</h1>
+          </header>
           <a
             href="https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Panels-Catalog-PDF.pdf"
             target="_blank"
             rel="noopener noreferrer"
             className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
           >
-                        PRH (Marvel, IDW, Boom, and Dark Horse) Catalog
+            PRH (Marvel, IDW, Boom, and Dark Horse) Catalog
           </a>
           <a
             href="https://media.lunardistribution.com/files/lunarmedia/stamp10232026105131_NextPhase_ISSUE59_NOV_FOR_JAN.pdf"
@@ -277,8 +300,7 @@ export default function MenuPage() {
           >
             Lunar: Next Phase (Includes DC, Image, Titan, and Mad Cave) Catalog
           </a>
-
-            <a
+          <a
             href="https://media.lunardistribution.com/files/dc_connect_78.pdf"
             target="_blank"
             rel="noopener noreferrer"
@@ -292,7 +314,7 @@ export default function MenuPage() {
             rel="noopener noreferrer"
             className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
           >
-           Marvel Catalog
+            Marvel Catalog
           </a>
         </div>
       </main>

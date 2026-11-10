@@ -138,6 +138,7 @@ export default function CartPage() {
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
+                router.push('/reoccurringOrder');
                 setIsSidebarOpen(false);
                 console.log('Reoccurring Orders clicked');
               }}
@@ -270,9 +271,20 @@ export default function CartPage() {
                   <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>
                 )}
 
-                <button type="submit" disabled={busy} className="w-full bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-700 disabled:opacity-60">
+                <button type="submit" disabled={busy} className="w-full bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-500 disabled:opacity-60">
                   {busy ? 'Placing your order...' : 'Complete Order'}
                 </button>
+
+                <p className="text-xs text-slate-500 text-center">OR</p>
+
+                 <button type="submit" disabled={busy} className="w-full bg-amber-300 text-[#1b2a4a] font-bold py-2.5 rounded-xl hover:bg-amber-200 disabled:opacity-60">
+                  {busy ? 'Placing your order...' : 'Save Order'}
+                </button>
+
+                <p className="text-xs text-slate-500 text-center">
+                  Your order will be saved in "Reoccurring Orders" on the side panel.
+                </p>
+
               </form>
             )}
 
