@@ -1,10 +1,53 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { useApp } from '@/app/context/AppContext';
+
+// ---------------------------------------------------------------------------
+// Search filters
+// All filter choices live in the page address (?q=...&cat=...&pub=...&price=...&hidepi=1&sort=...)
+// so pressing Back from a product page returns to the same filtered list.
+// ---------------------------------------------------------------------------
+const PAGE_SIZE = 40; // how many results to draw at a time (the catalog has ~2,000 items)
+
+// Price ranges. An item with price 0 is a price inquiry ("PI" in the CSV) and is in none of them.
+const PRICE_BANDS = [
+  { key: 'u5', label: 'Under $5', min: 0.01, max: 5 },
+  { key: '5-10', label: '$5 – $10', min: 5, max: 10 },
+  { key: '10-25', label: '$10 – $25', min: 10, max: 25 },
+  { key: 'o25', label: 'Over $25', min: 25, max: Infinity },
+];
+
+const SORTS = [
+  { key: 'relevance', label: 'Best match' },
+  { key: 'title', label: 'Title A–Z' },
+  { key: 'low', label: 'Price: low to high' },
+  { key: 'high', label: 'Price: high to low' },
+];
+
+// The catalog route fills blank cells with "Unknown Author", "Unknown Type" and so on.
+// Treat those as empty so they are not searched, counted or shown.
+const clean = (value?: string) => (!value || value.startsWith('Unknown ') ? '' : value);
+const categoryOf = (item: Product) => clean(item.type) || 'Other';
+const publisherOf = (item: Product) => clean(item.publisher);
+const isPriceInquiry = (item: Product) => !(Number(item.price) > 0);
+
+// "Spider-Man", "spider man" and "SPIDERMAN" should all find the same books.
+const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+type FacetKey = 'cat' | 'pub';
+
+function countBy(items: Product[], keyOf: (item: Product) => string) {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
 
 function SearchContent() {
   const searchParams = useSearchParams(); // Get the current search parameters from the URL
@@ -16,6 +59,28 @@ function SearchContent() {
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const { addToCart, itemCount, totalQty, total } = useApp();
+
+  // Filter choices, read from the page address
+  const cat = searchParams.get('cat') || '';
+  const pub = searchParams.get('pub') || '';
+  const priceBand = searchParams.get('price') || '';
+  const hidePI = searchParams.get('hidepi') === '1';
+  const sort = SORTS.some((s) => s.key === searchParams.get('sort')) ? (searchParams.get('sort') as string) : 'relevance';
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const activeFilterCount = [cat, pub, priceBand, hidePI ? '1' : ''].filter(Boolean).length;
+
+  // Change one or more filters (a null value removes it) and keep the search text
+  const setFilters = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setVisibleCount(PAGE_SIZE);
+    router.replace(`/search?${next.toString()}`, { scroll: false });
+  };
+  const clearFilters = () => setFilters({ cat: null, pub: null, price: null, hidepi: null });
 
   // Fetch the real CSV catalog on load
   useEffect(() => {
@@ -45,28 +110,75 @@ function SearchContent() {
     }
   };
 
-  const lowerQuery = query.toLowerCase(); // Convert the search query to lowercase for matching
-  //Create filter system to remove spaces or dashes for more accurate searching
+  // Search: every word typed must match the title, author, illustrator, publisher or type
+  const { results, categories, publishers } = useMemo(() => {
+    const normQuery = normalize(query);
+    const terms = normQuery ? normQuery.split(' ') : [];
+    const band = PRICE_BANDS.find((b) => b.key === priceBand);
 
-  // Filter the real catalog items based on title, author, or type
-  const filteredProducts = catalog.filter((item) => {
-    const title = item.title?.toLowerCase() || '';
-    const author = item.author?.toLowerCase() || '';
-    const type = item.type?.toLowerCase() || '';
+    const scored: { item: Product; score: number }[] = [];
+    for (const item of catalog) {
+      const title = normalize(item.title || '');
+      const haystack = normalize(
+        [item.title, clean(item.author), clean(item.illustrator), publisherOf(item), clean(item.type)].join(' ')
+      );
+      // Each typed word must match the START of a word (so "man" finds "Man" and "Manga" but not "Woman").
+      // Neighbouring words are also joined, so "spiderman" finds "Spider-Man" and "xmen" finds "X-Men".
+      const words = haystack.split(' ');
+      const searchable = words.concat(words.slice(1).map((w, i) => words[i] + w));
+      if (!terms.every((t) => searchable.some((w) => w.startsWith(t)))) continue;
+      let score = 1; // matched only through author, publisher or type
+      if (terms.length) {
+        if (title.startsWith(normQuery)) score = 4;
+        else if (title.includes(normQuery)) score = 3;
+        else if (terms.every((t) => title.includes(t))) score = 2;
+      }
+      scored.push({ item, score });
+    }
+    const matches = scored.map((s) => s.item);
 
-    return (
-      title.includes(lowerQuery) ||
-      author.includes(lowerQuery) ||
-      type.includes(lowerQuery)
+    // Does an item pass the chosen filters? "skip" leaves one out so its own menu can show the other choices.
+    const passes = (item: Product, skip?: FacetKey) => {
+      if (skip !== 'cat' && cat && categoryOf(item) !== cat) return false;
+      if (skip !== 'pub' && pub && publisherOf(item) !== pub) return false;
+      if (band && !(Number(item.price) >= band.min && Number(item.price) < band.max)) return false;
+      if (hidePI && isPriceInquiry(item)) return false;
+      return true;
+    };
+
+    const byTitle = (a: Product, b: Product) =>
+      (a.title || '').localeCompare(b.title || '', undefined, { numeric: true, sensitivity: 'base' });
+    const byPrice = (dir: 1 | -1) => (a: Product, b: Product) => {
+      // price inquiries (no price) always go last
+      if (isPriceInquiry(a) !== isPriceInquiry(b)) return isPriceInquiry(a) ? 1 : -1;
+      return dir * (Number(a.price) - Number(b.price)) || byTitle(a, b);
+    };
+    const filtered = scored.filter((s) => passes(s.item));
+    if (sort === 'title') filtered.sort((a, b) => byTitle(a.item, b.item));
+    else if (sort === 'low') filtered.sort((a, b) => byPrice(1)(a.item, b.item));
+    else if (sort === 'high') filtered.sort((a, b) => byPrice(-1)(a.item, b.item));
+    else filtered.sort((a, b) => b.score - a.score || byTitle(a.item, b.item));
+
+    // Menu choices with how many items each would give (a chosen value stays listed even at 0)
+    const withChosen = (counts: Map<string, number>, chosen: string) => {
+      if (chosen && !counts.has(chosen)) counts.set(chosen, 0);
+      return Array.from(counts.entries());
+    };
+    const categories = withChosen(countBy(matches.filter((i) => passes(i, 'cat')), categoryOf), cat).sort(
+      (a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : b[1] - a[1] || a[0].localeCompare(b[0]))
     );
-  });
+    const publishers = withChosen(countBy(matches.filter((i) => passes(i, 'pub')), publisherOf), pub).sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+    );
+    return { results: filtered.map((s) => s.item), categories, publishers };
+  }, [catalog, query, cat, pub, priceBand, hidePI, sort]);
 
-  // Generate related searches with authors found in the results
+  const filteredProducts = results;
+
+  // Related searches: authors found in the results, skipping blanks
   const relatedSearches = Array.from(
-    new Set(filteredProducts.map((item) => item.author).filter(Boolean))
+    new Set(filteredProducts.map((item) => clean(item.author)).filter(Boolean))
   ).slice(0, 4);
-
-  //Need to reevaluate. What if top 4 searches are from the same author?
 
   if (loading) {
     return (
@@ -258,6 +370,128 @@ function SearchContent() {
         <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for "{query}"</h1>
         <p className="text-xs text-slate-800">Found {filteredProducts.length} items</p>
 
+        {/* Filter and sort controls */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="search-filters"
+            className="bg-white text-[#1b2a4a] text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
+          >
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'}
+          </button>
+          <label htmlFor="search-sort" className="sr-only">Sort by</label>
+          <select
+            id="search-sort"
+            value={sort}
+            onChange={(e) => setFilters({ sort: e.target.value === 'relevance' ? null : e.target.value })}
+            className="flex-1 min-w-0 bg-white text-[#1b2a4a] text-xs font-semibold px-2 py-1.5 rounded-xl shadow-sm border border-slate-200"
+          >
+            {SORTS.map((s) => (
+              <option key={s.key} value={s.key}>{s.label}</option>
+            ))}
+          </select>
+        </div>
+
+        {filtersOpen && (
+          <div id="search-filters" className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-3 text-xs text-[#1b2a4a]">
+            <div className="space-y-1">
+              <label htmlFor="filter-category" className="font-semibold block">Category</label>
+              <select
+                id="filter-category"
+                value={cat}
+                onChange={(e) => setFilters({ cat: e.target.value || null })}
+                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
+              >
+                <option value="">All categories</option>
+                {categories.map(([name, count]) => (
+                  <option key={name} value={name}>{name} ({count})</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="filter-publisher" className="font-semibold block">Publisher</label>
+              <select
+                id="filter-publisher"
+                value={pub}
+                onChange={(e) => setFilters({ pub: e.target.value || null })}
+                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
+              >
+                <option value="">All publishers</option>
+                {publishers.map(([name, count]) => (
+                  <option key={name} value={name}>{name} ({count})</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <span className="font-semibold block">Price</span>
+              <div className="flex flex-wrap gap-2">
+                {PRICE_BANDS.map((band) => (
+                  <button
+                    key={band.key}
+                    type="button"
+                    aria-pressed={priceBand === band.key}
+                    onClick={() => setFilters({ price: priceBand === band.key ? null : band.key })}
+                    className={`px-3 py-1.5 rounded-full border font-medium transition ${
+                      priceBand === band.key
+                        ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                        : 'bg-white text-[#1b2a4a] border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {band.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 font-medium">
+              <input
+                type="checkbox"
+                checked={hidePI}
+                onChange={(e) => setFilters({ hidepi: e.target.checked ? '1' : null })}
+                className="h-4 w-4"
+              />
+              Hide items without a price yet
+            </label>
+
+            {activeFilterCount > 0 && (
+              <button type="button" onClick={clearFilters} className="text-blue-600 underline font-medium">
+                Clear all filters
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Chosen filters, so they can be removed without opening the panel */}
+        {activeFilterCount > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                cat && { label: cat, clear: { cat: null } },
+                pub && { label: pub, clear: { pub: null } },
+                priceBand && { label: PRICE_BANDS.find((b) => b.key === priceBand)?.label ?? priceBand, clear: { price: null } },
+                hidePI && { label: 'Priced items only', clear: { hidepi: null } },
+              ] as (false | '' | { label: string; clear: Record<string, null> })[]
+            )
+              .filter((chip) => Boolean(chip))
+              .map((chip) => chip as { label: string; clear: Record<string, null> })
+              .map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => setFilters(chip.clear)}
+                  aria-label={`Remove filter ${chip.label}`}
+                  className="bg-amber-300 text-black text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-sm"
+                >
+                  {chip.label} ✕
+                </button>
+              ))}
+          </div>
+        )}
+
         {/* Related Searches Pills */}
         {relatedSearches.length > 0 && (
           <div className="mb-4">
@@ -278,7 +512,7 @@ function SearchContent() {
 
         {/* Item Listings Grid */}
         <div className="grid grid-cols-1 gap-4">
-          {filteredProducts.map((item, index) => (
+          {filteredProducts.slice(0, visibleCount).map((item, index) => (
             <div
               key={`${item.id}-${index}`}
               onClick={() => router.push(`/product/${item.id}`)}
@@ -286,10 +520,17 @@ function SearchContent() {
             >
               <div className="space-y-1 text-left">
                 <p className="text-[#1b2a4a] text-sm font-semibold">{item.title}</p>
-                <p className="text-slate-500 text-xs font-normal">by {item.author || 'Unknown'}</p>
-                <p className="text-emerald-600 font-bold text-base">
-                  ${Number(item.price || 0).toFixed(2)}
-                </p>
+                <p className="text-slate-500 text-xs font-normal">by {clean(item.author) || 'Unknown'}</p>
+                {publisherOf(item) && (
+                  <p className="text-slate-400 text-[11px] font-normal">{publisherOf(item)}</p>
+                )}
+                {isPriceInquiry(item) ? (
+                  <p className="text-amber-600 font-semibold text-xs">Price to be confirmed</p>
+                ) : (
+                  <p className="text-emerald-600 font-bold text-base">
+                    ${Number(item.price).toFixed(2)}
+                  </p>
+                )}
               </div>
 
               <button
@@ -310,9 +551,24 @@ function SearchContent() {
           ))}
         </div>
 
+        {filteredProducts.length > visibleCount && (
+          <button
+            type="button"
+            onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+            className="w-full bg-white text-[#1b2a4a] text-xs font-bold py-2.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
+          >
+            Show {Math.min(PAGE_SIZE, filteredProducts.length - visibleCount)} more ({filteredProducts.length - visibleCount} left)
+          </button>
+        )}
+
         {filteredProducts.length === 0 && (
           <div className="text-center py-16 bg-white rounded-2xl p-6 shadow-sm">
             <p className="text-slate-600 text-xs mb-2">No items found matching your search.</p>
+            {activeFilterCount > 0 && (
+              <button type="button" onClick={clearFilters} className="text-xs text-blue-600 underline font-medium block mx-auto mb-2">
+                Clear filters
+              </button>
+            )}
             <button 
               onClick={() => router.push('/mainMenu')} 
               className="text-xs text-blue-600 underline font-medium"
