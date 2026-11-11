@@ -12,6 +12,7 @@ export default function MenuPage() {
   const router = useRouter(); // Next.js router for navigation
   const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders,addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
 
+  //Logout event handler. Clears session data and redirects to the login page.
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
@@ -26,6 +27,7 @@ const handleLogout = (e: React.MouseEvent) => {
     }
   };
 
+  // Render the saved orders page.
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
       {/* Sidebar Overlay */}
@@ -210,6 +212,7 @@ const handleLogout = (e: React.MouseEvent) => {
               Saved Orders
             </h2>
 
+        {/* Render saved orders or an empty state */}
         {reoccurringOrders.length > 0 ? (
           <div className="space-y-3">
             <div className="space-y-2">
@@ -220,7 +223,7 @@ const handleLogout = (e: React.MouseEvent) => {
                 >
                   <div
                     className="space-y-1 pr-2 truncate text-center cursor-pointer"
-                    onClick={() => router.push(`/product/${item.id}`)}
+                    onClick={() => router.push(`/product/${item.id}`)} // Navigate to the product page
                     >
                     <p className="text-[#1b2a4a] text-sm text-center font-semibold truncate">{item.title}</p>
                     <p className="text-emerald-600 font-bold text-base text-center">
@@ -228,7 +231,7 @@ const handleLogout = (e: React.MouseEvent) => {
                     </p>
                   </div>
                   <button
-                    onClick={() => removeReoccurringOrder(item.id)}
+                    onClick={() => removeReoccurringOrder(item.id)} // Remove the saved order
                     className="text-red-600 hover:text-red-500 font-bold text-sm p-2 transition-colors"
                     title="Remove item"
                   >
@@ -240,7 +243,7 @@ const handleLogout = (e: React.MouseEvent) => {
 
 {reoccurringOrders.length > 0 && (
             <button
-              onClick={clearReoccurringOrders}
+              onClick={clearReoccurringOrders} // Clear all saved orders
               className="w-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm text-center"
             >
                Clear All

@@ -1,20 +1,21 @@
 // This is the main page for the application
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { getCatalogFromCSV } from '@/app/data/catalog';
+import { useState, useEffect } from 'react'; // React hooks for state and side effects
+import { useRouter } from 'next/navigation'; // Next.js router for navigation
+import { getCatalogFromCSV } from '@/app/data/catalog'; // Function to fetch catalog from CSV
 
-export default function Home() {
-  const [email, setEmail] = useState('');
+export default function Home() { 
+  const [email, setEmail] = useState(''); 
   const router = useRouter();
 
   useEffect(() => {
     const savedEmail = sessionStorage.getItem('userEmail'); // Check if the user has already entered their email in a previous session
-    if (savedEmail) {
+    if (savedEmail) { // If a saved email exists, redirect to the main menu
       router.push('/mainMenu');
     }
   }, [router]);
+
 
   const handleSubmit = async (e: React.FormEvent) => { // Handle the form submission when the user enters their email
     e.preventDefault();
@@ -27,22 +28,22 @@ export default function Home() {
       // Pick 4 random items
       const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
       const featured = shuffled.slice(0, 4);
-
-      sessionStorage.setItem('featuredItems', JSON.stringify(featured));
-      sessionStorage.setItem('userEmail', email);
-      window.dispatchEvent(new Event('user-auth-changed'));
-      router.push('/mainMenu');
+      sessionStorage.setItem('featuredItems', JSON.stringify(featured)); // Store the featured items in session storage
+      sessionStorage.setItem('userEmail', email); // Store the user's email in session storage
+      window.dispatchEvent(new Event('user-auth-changed')); // Dispatch an event to notify other parts of the app that the user's authentication status has changed
+      router.push('/mainMenu'); // Redirect the user to the main menu after successful submission
     } catch (err) {
-      console.error('Error loading CSV for session:', err);
+      console.error('Error loading CSV for session:', err); // Log the error if CSV loading fails
     }
   };
 
+  //Main page assets including background, colors, buttons, headers, subtext, and others
   return (
     <div className="bg-blue-400 min-h-screen flex flex-col">
      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white py-4 px-3 shadow-md">
        <div className="flex items-center justify-between relative h-12">
         <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" /> //Logo
         </h1>
         </div>
       </header>

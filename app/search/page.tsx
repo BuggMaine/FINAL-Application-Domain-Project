@@ -21,6 +21,7 @@ const PRICE_BANDS = [
   { key: 'o25', label: 'Over $25', min: 25, max: Infinity },
 ];
 
+// Sort options.
 const SORTS = [
   { key: 'relevance', label: 'Best match' },
   { key: 'title', label: 'Title A–Z' },
@@ -54,11 +55,11 @@ function SearchContent() {
   const router = useRouter(); // Get the router for programmatic navigation
   const query = searchParams.get('q') || ''; // Get the search query from the URL
   
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); //side bar state
   const [searchQuery, setSearchQuery] = useState(query); // Sync search input with current query
-  const [catalog, setCatalog] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { addToCart, itemCount, totalQty, total } = useApp();
+  const [catalog, setCatalog] = useState<Product[]>([]); // Store the catalog data
+  const [loading, setLoading] = useState(true); // Track loading state
+  const { addToCart, itemCount, totalQty, total } = useApp(); // Get cart state and actions from the app context
 
   // Filter choices, read from the page address
   const cat = searchParams.get('cat') || '';
@@ -97,12 +98,14 @@ function SearchContent() {
     loadData();
   }, []);
 
+  //Logout event handler. Clears session data and redirects to the login page.
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
   window.location.href = '/'; // Forces a full reload back to the login page
 };
 
+  // Search form submission handler. Redirects to the search page with the query.
   const handleSearchSubmit = (e: React.FormEvent) => { // Handle search form submission
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -122,6 +125,7 @@ const handleLogout = (e: React.MouseEvent) => {
       const haystack = normalize(
         [item.title, clean(item.author), clean(item.illustrator), publisherOf(item), clean(item.type)].join(' ')
       );
+
       // Each typed word must match the START of a word (so "man" finds "Man" and "Manga" but not "Woman").
       // Neighbouring words are also joined, so "spiderman" finds "Spider-Man" and "xmen" finds "X-Men".
       const words = haystack.split(' ');
@@ -137,6 +141,7 @@ const handleLogout = (e: React.MouseEvent) => {
     }
     const matches = scored.map((s) => s.item);
 
+
     // Does an item pass the chosen filters? "skip" leaves one out so its own menu can show the other choices.
     const passes = (item: Product, skip?: FacetKey) => {
       if (skip !== 'cat' && cat && categoryOf(item) !== cat) return false;
@@ -145,7 +150,7 @@ const handleLogout = (e: React.MouseEvent) => {
       if (hidePI && isPriceInquiry(item)) return false;
       return true;
     };
-
+ // Comparison functions for sorting products by title and price.
     const byTitle = (a: Product, b: Product) =>
       (a.title || '').localeCompare(b.title || '', undefined, { numeric: true, sensitivity: 'base' });
     const byPrice = (dir: 1 | -1) => (a: Product, b: Product) => {
@@ -153,6 +158,7 @@ const handleLogout = (e: React.MouseEvent) => {
       if (isPriceInquiry(a) !== isPriceInquiry(b)) return isPriceInquiry(a) ? 1 : -1;
       return dir * (Number(a.price) - Number(b.price)) || byTitle(a, b);
     };
+    // Filter and sort the matching products.
     const filtered = scored.filter((s) => passes(s.item));
     if (sort === 'title') filtered.sort((a, b) => byTitle(a.item, b.item));
     else if (sort === 'low') filtered.sort((a, b) => byPrice(1)(a.item, b.item));
@@ -188,6 +194,7 @@ const handleLogout = (e: React.MouseEvent) => {
     );
   }
 
+  //Design assets of search page including the background, colors, buttons, headers, subtext, and others
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
       
@@ -344,7 +351,7 @@ const handleLogout = (e: React.MouseEvent) => {
             className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
             placeholder="Search comics, collectibles, items..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => setSearchQuery(e.target.value)} // Update the search query as the user types
           />
         </form>
       </header>
@@ -379,7 +386,7 @@ const handleLogout = (e: React.MouseEvent) => {
             aria-controls="search-filters"
             className="bg-white text-[#1b2a4a] text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
           >
-            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'}
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'} // Toggle the filter panel
           </button>
           <label htmlFor="search-sort" className="sr-only">Sort by</label>
           <select
@@ -389,11 +396,12 @@ const handleLogout = (e: React.MouseEvent) => {
             className="flex-1 min-w-0 bg-white text-[#1b2a4a] text-xs font-semibold px-2 py-1.5 rounded-xl shadow-sm border border-slate-200"
           >
             {SORTS.map((s) => (
-              <option key={s.key} value={s.key}>{s.label}</option>
+              <option key={s.key} value={s.key}>{s.label}</option> // Render each sort option
             ))}
           </select>
         </div>
 
+        {/* Filter panel for category, publisher, and price filters */}
         {filtersOpen && (
           <div id="search-filters" className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-3 text-xs text-[#1b2a4a]">
             <div className="space-y-1">

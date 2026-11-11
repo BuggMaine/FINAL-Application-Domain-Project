@@ -7,17 +7,18 @@ import { useApp } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
 
 export default function CartPage() {
-  const router = useRouter();
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring } = useApp();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const router = useRouter(); // Router for navigation
+  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring } = useApp(); // App context for cart state and actions
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
+  const [searchQuery, setSearchQuery] = useState(''); // Search query state
   // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState<OrderReceipt | null>(null);
+  const [email, setEmail] = useState(''); // Email state
+  const [name, setName] = useState(''); // Customer name state
+  const [busy, setBusy] = useState(false); // Busy state
+  const [error, setError] = useState(''); // Error state
+  const [done, setDone] = useState<OrderReceipt | null>(null); // Order receipt state
 
+  // Complete the order
   const complete = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -26,7 +27,6 @@ export default function CartPage() {
       const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => ({ id: l.id, quantity: l.quantity })));
       clearCart();
       setEmail('');
-      setName('');
       setDone(receipt);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not complete your order. Try again.');
@@ -35,12 +35,14 @@ export default function CartPage() {
     }
   };
 
+  // Handle logout
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
   window.location.href = '/'; // Forces a full reload back to the login page
 };
 
+  // Handle search submission
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -48,6 +50,7 @@ const handleLogout = (e: React.MouseEvent) => {
     }
   };
 
+  // Count items with no unit price in the completed order
   const piCount = done ? done.items.filter((i) => i.unit_price === null).length : 0;
 
   useEffect(() => {
@@ -135,6 +138,7 @@ const handleLogout = (e: React.MouseEvent) => {
           </div>
 
           <div className="space-y-2 pt-2">
+            {/* Saved Orders button in side panel (names do not match currently) */}
 <button
   onClick={() => {
     router.push('/reoccurringOrder');
@@ -145,6 +149,7 @@ const handleLogout = (e: React.MouseEvent) => {
   Saved Orders
 </button>
 
+            {/* not live on any page */}
             <button
               onClick={() => {
                 setIsSidebarOpen(false);
@@ -253,6 +258,12 @@ const handleLogout = (e: React.MouseEvent) => {
                 <div className="flex justify-between text-[#1b2a4a] font-bold">
                   <span>Total</span>
                   <span>${total.toFixed(2)}</span>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="name" className="block text-xs font-semibold text-[#1b2a4a]">Your name (required)</label>
+                  <input id="name" type="text" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)}
+                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]" placeholder="Your name" />
                 </div>
 
                 <div className="space-y-1">

@@ -12,6 +12,7 @@ export default function MenuPage() {
   const router = useRouter(); // Next.js router for navigation
   const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
 
+  //Randomizer for featured items. Pulls a random 4 comics from csv and displays it to menu. Shuffle button paired with it later to shuffle comics.
   const handleRandomize = async () => {
     const fullCatalog = await getCatalogFromCSV();
     if (fullCatalog.length > 0) {
@@ -34,19 +35,13 @@ export default function MenuPage() {
           // Fallback to loading fresh CSV data if parsing fails
         }
       }
-
-      // Fallback: Fetch directly from CSV if accessed without fresh sign-in session
-      const fullCatalog = await getCatalogFromCSV();
-      if (fullCatalog.length > 0) {
-        const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
-        const selected = shuffled.slice(0, 4);
-        setFeaturedItems(selected);
-      }
     }
 
     loadFeatured();
   }, []);
 
+
+  //Handles logout. Erases session data.
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
@@ -61,6 +56,7 @@ const handleLogout = (e: React.MouseEvent) => {
     }
   };
 
+  //Visual elements and visual functionalities 
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
       {/* Sidebar Overlay */}
@@ -139,6 +135,8 @@ const handleLogout = (e: React.MouseEvent) => {
           </div>
 
           <div className="space-y-2 pt-2">
+
+            {/*Sidebar button for "Saved Orders" names do not match currently*/}
             <button
               onClick={() => {
                 router.push('/reoccurringOrder');
@@ -238,6 +236,7 @@ const handleLogout = (e: React.MouseEvent) => {
               Featured Items
             </h2>
 
+{/* Button for picking 4 new random comics and showing them on Featured*/}
             <button
               type="button"
               onClick={handleRandomize}

@@ -6,24 +6,24 @@ import { useApp } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 
 function ProductDetailContent() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [product, setProduct] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [quantity, setQuantity] = useState(1);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Track whether the sidebar is open
+  const [searchQuery, setSearchQuery] = useState(''); // Track the search query
+  const [product, setProduct] = useState<Product | null>(null); // Store the product details
+  const [loading, setLoading] = useState(true); // Track loading state
+  const [quantity, setQuantity] = useState(1); // Track the quantity of the product
   
   // Reading the ID from URL query string (?id=...)
-  const params = useParams();
-  const id = params.id as string;
+  const params = useParams(); // Get the URL parameters
+  const id = params.id as string; // Get the product ID from the URL parameters
   
-  const router = useRouter();
-  const { addToCart, resetCart, itemCount, totalQty, total } = useApp();
+  const router = useRouter(); // Get the router for navigation
+  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Get cart functions and totals from the app context
 
-  useEffect(() => {
-    async function loadProduct() {
+  useEffect(() => { // Load product details when the ID changes
+    async function loadProduct() { // Load the product details from the catalog
       try {
-        const catalog = await getCatalogFromCSV();
-        const found = catalog.find((item) => String(item.id) === String(id));
+        const catalog = await getCatalogFromCSV(); // Load the catalog from the CSV file
+        const found = catalog.find((item) => String(item.id) === String(id)); // Find the product by ID
         setProduct(found || null);
       } catch (err) {
         console.error('Error loading product details:', err);
@@ -32,6 +32,7 @@ function ProductDetailContent() {
       }
     }
     
+    // If ID is provided, load item with matching ID
     if (id) {
       loadProduct();
     } else {
@@ -39,13 +40,14 @@ function ProductDetailContent() {
     }
   }, [id]);
 
+  //Logout handler. Redirects people back to menu
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
   window.location.href = '/'; // Forces a full reload back to the login page
 };
 
-  if (loading) {
+  if (loading) { // Loading statement if required
     return (
       <div className="bg-blue-400 min-h-screen flex items-center justify-center text-white font-semibold">
         Loading product details...
@@ -53,7 +55,7 @@ const handleLogout = (e: React.MouseEvent) => {
     );
   }
 
-  if (!product) {
+  if (!product) { // Product not found statement if required
     return (
       <div className="bg-blue-400 min-h-screen p-5 text-center text-white space-y-4">
         <h2 className="text-2xl font-bold">Product Not Found</h2>
@@ -67,6 +69,7 @@ const handleLogout = (e: React.MouseEvent) => {
     );
   }
 
+  //Design elements for the page
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
       {/* Sidebar Overlay */}
@@ -190,10 +193,10 @@ const handleLogout = (e: React.MouseEvent) => {
   className="focus:outline-none cursor-pointer"
   aria-label="Back to Main Menu"
 >
-  <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" />
+  <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" /> //Logo
 </button>
 
-          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
+          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart"> //Cart button
             <svg
               xmlns="http://www.w3.org/2000/svg"
               className="h-6 w-6"
@@ -247,6 +250,7 @@ const handleLogout = (e: React.MouseEvent) => {
           <div className="space-y-1 text-left">
             <h2 className="text-[#1b2a4a] text-xl text-center font-bold">{product.title}</h2>
             <p className="text-slate-500 text-md text-center font-medium">by {product.author || 'Unknown'}</p>
+            {/* Product cover image and price */}
             {product.coverImage && (
               <img 
                 src={product.coverImage} 
@@ -259,6 +263,7 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
+          {/* Product description and details */} 
           <div className="border-t border-slate-100 pt-3 text-slate-700 text-sm space-y-2">
             <p className="font-semibold text-xs text-slate-400 uppercase tracking-wider">Description</p>
             <p className="leading-relaxed">{product.description || 'No description available for this item.'}</p>
@@ -269,6 +274,8 @@ const handleLogout = (e: React.MouseEvent) => {
           <div className="flex items-center justify-center gap-3 py-2">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quantity:</span>
             <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden shadow-sm">
+
+              {/* Button for adjusting item quantity */}
               <button
                 onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
                 className="px-3 py-1 text-slate-700 hover:bg-slate-200 transition font-bold text-sm"
@@ -287,6 +294,7 @@ const handleLogout = (e: React.MouseEvent) => {
             </div>
           </div>
 
+          {/* Add to cart and back buttons */}
           <button
             onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage }, quantity)}
             className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
@@ -306,7 +314,7 @@ const handleLogout = (e: React.MouseEvent) => {
   );
 }
 
-export default function ProductDetailPage() {
+export default function ProductDetailPage() { // Product detail page component
   return (
     <Suspense fallback={<div className="bg-blue-400 min-h-screen text-white p-5">Loading...</div>}>
       <ProductDetailContent />
