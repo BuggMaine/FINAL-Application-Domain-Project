@@ -47,13 +47,11 @@ export default function MenuPage() {
     loadFeatured();
   }, []);
 
-  const handleLogout = (e: React.MouseEvent) => {
-    e.preventDefault();
-    sessionStorage.removeItem('userEmail');
-    sessionStorage.removeItem('featuredItems');
-    resetCart(); // Reset cart state upon logout
-    window.location.href = '/';
-  };
+const handleLogout = (e: React.MouseEvent) => {
+  e.preventDefault();
+  sessionStorage.clear(); // Clears userEmail and all tab session data
+  window.location.href = '/'; // Forces a full reload back to the login page
+};
 
   // Handle search submission to route to search page
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -145,11 +143,11 @@ export default function MenuPage() {
               onClick={() => {
                 router.push('/reoccurringOrder');
                 setIsSidebarOpen(false);
-                console.log('Reoccurring Orders clicked');
+                console.log('Saved Orders clicked');
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Reoccurring Orders
+              Saved Orders
             </button>
 
             <button

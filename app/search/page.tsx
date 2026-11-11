@@ -97,11 +97,11 @@ function SearchContent() {
     loadData();
   }, []);
 
-  const handleLogout = (e: React.MouseEvent) => { // Handle logout and clear session data
-    e.preventDefault();
-    sessionStorage.clear();
-    window.location.href = '/';
-  };
+const handleLogout = (e: React.MouseEvent) => {
+  e.preventDefault();
+  sessionStorage.clear(); // Clears userEmail and all tab session data
+  window.location.href = '/'; // Forces a full reload back to the login page
+};
 
   const handleSearchSubmit = (e: React.FormEvent) => { // Handle search form submission
     e.preventDefault();
@@ -269,11 +269,11 @@ function SearchContent() {
             <button
               onClick={() => {
                 setIsSidebarOpen(false);
-                console.log('Reoccurring Orders clicked');
+                console.log('Saved orders clicked');
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Reoccurring Orders
+              Saved orders
             </button>
 
             <button

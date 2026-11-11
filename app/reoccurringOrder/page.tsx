@@ -10,50 +10,13 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
+  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders,addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
 
-  const handleRandomize = async () => {
-    const fullCatalog = await getCatalogFromCSV();
-    if (fullCatalog.length > 0) {
-      const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
-      const selected = shuffled.slice(0, 4);
-      setFeaturedItems(selected);
-      sessionStorage.setItem('featuredItems', JSON.stringify(selected));
-    }
-  };
-
-  // Load the 4 random CSV items saved during sign-in
-  useEffect(() => {
-    async function loadFeatured() {
-      const stored = sessionStorage.getItem('featuredItems'); // Retrieve the featured items from session storage
-      if (stored) {
-        try {
-          setFeaturedItems(JSON.parse(stored));
-          return;
-        } catch (err) {
-          // Fallback to loading fresh CSV data if parsing fails
-        }
-      }
-
-      // Fallback: Fetch directly from CSV if accessed without fresh sign-in session
-      const fullCatalog = await getCatalogFromCSV();
-      if (fullCatalog.length > 0) {
-        const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
-        const selected = shuffled.slice(0, 4);
-        setFeaturedItems(selected);
-      }
-    }
-
-    loadFeatured();
-  }, []);
-
-  const handleLogout = (e: React.MouseEvent) => {
-    e.preventDefault();
-    sessionStorage.removeItem('userEmail');
-    sessionStorage.removeItem('featuredItems');
-    resetCart(); // Reset cart state upon logout
-    window.location.href = '/';
-  };
+const handleLogout = (e: React.MouseEvent) => {
+  e.preventDefault();
+  sessionStorage.clear(); // Clears userEmail and all tab session data
+  window.location.href = '/'; // Forces a full reload back to the login page
+};
 
   // Handle search submission to route to search page
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -236,6 +199,64 @@ export default function MenuPage() {
         <span>Qty: {totalQty}</span>
         <span>Total: ${total.toFixed(2)}</span>
       </div>
+
+            {/* Main Content */}
+      <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2 pb-12">
+        <div className="flex justify-between items-center text-center">
+
+        </div>
+
+            <h2 className="text-2xl text-center font-bold text-[#1b2a4a] tracking-tight">
+              Saved Orders
+            </h2>
+
+        {reoccurringOrders.length > 0 ? (
+          <div className="space-y-3">
+            <div className="space-y-2">
+              {reoccurringOrders.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between box-border"
+                >
+                  <div
+                    className="space-y-1 pr-2 truncate text-center cursor-pointer"
+                    onClick={() => router.push(`/product/${item.id}`)}
+                    >
+                    <p className="text-[#1b2a4a] text-sm text-center font-semibold truncate">{item.title}</p>
+                    <p className="text-emerald-600 font-bold text-base text-center">
+                      ${item.price?.toFixed(2)}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => removeReoccurringOrder(item.id)}
+                    className="text-red-600 hover:text-red-500 font-bold text-sm p-2 transition-colors"
+                    title="Remove item"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+
+{reoccurringOrders.length > 0 && (
+            <button
+              onClick={clearReoccurringOrders}
+              className="w-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm text-center"
+            >
+               Clear All
+            </button>
+          )}
+
+          </div>
+        ) : (
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+            <p className="text-slate-500 text-sm">You have no saved orders.</p>
+            <p className="text-slate-400 text-xs mt-1">
+              Save your cart on checkout. Access it here anytime!
+            </p>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

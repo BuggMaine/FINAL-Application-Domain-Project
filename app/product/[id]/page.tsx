@@ -39,12 +39,11 @@ function ProductDetailContent() {
     }
   }, [id]);
 
-  const handleLogout = (e: React.MouseEvent) => {
-    e.preventDefault();
-    sessionStorage.clear();
-    resetCart();
-    window.location.href = '/OrderApp/';
-  };
+const handleLogout = (e: React.MouseEvent) => {
+  e.preventDefault();
+  sessionStorage.clear(); // Clears userEmail and all tab session data
+  window.location.href = '/'; // Forces a full reload back to the login page
+};
 
   if (loading) {
     return (
@@ -153,7 +152,7 @@ function ProductDetailContent() {
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Reoccurring Orders
+              Saved Orders
             </button>
 
             <button
@@ -186,9 +185,13 @@ function ProductDetailContent() {
             ☰
           </button>
 
-          <a href="/OrderApp/mainMenu">
-            <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" />
-          </a>
+<button
+  onClick={() => router.push('/mainMenu')}
+  className="focus:outline-none cursor-pointer"
+  aria-label="Back to Main Menu"
+>
+  <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" />
+</button>
 
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg

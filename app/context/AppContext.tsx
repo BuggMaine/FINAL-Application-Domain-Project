@@ -1,16 +1,13 @@
 'use client';
 
-// The cart, shared by every page. It only lives in this browser TAB (sessionStorage), never on the
-// server, and it holds no customer details. Like the session email, it is emptied when the user
-// signs out, when the tab is closed, and when an order is completed.
-
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { orderTotal } from '@/app/lib/api';
+import { Product } from '../data/catalog';
 
 export interface CartLine {
-  id: string; // SKU from the CSV
+  id: string;
   title: string;
-  price: number; // 0 for PI (price inquiry) items, the shop confirms those by email
+  price: number;
   coverImage?: string | null;
   quantity: number;
 }
@@ -18,37 +15,63 @@ export interface CartLine {
 type CartItemInfo = Omit<CartLine, 'quantity'>;
 
 interface AppState {
-  ready: boolean; // false until localStorage has been read
+  ready: boolean;
   cart: CartLine[];
   addToCart: (item: CartItemInfo, quantity?: number) => void;
   setQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
   clearCart: () => void;
-  resetCart: () => void; // empty the cart AND its saved copy right now (use before leaving the page, e.g. on Sign Out)
-  itemCount: number; // different items
+  resetCart: () => void;
+  itemCount: number;
   totalQty: number;
   total: number;
+  reoccurringOrders: Product[];
+  saveCartAsReoccurring: () => void;
+  removeReoccurringOrder: (id: string) => void;
+  clearReoccurringOrders: () => void;
 }
 
 export const CART_KEY = 'drnos_cart';
-const MAX_QTY = 99; // the back end rejects more than 99 of one item
+const MAX_QTY = 99;
 
 const Ctx = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [reoccurringOrders, setReoccurringOrders] = useState<Product[]>([]);
 
-  // sessionStorage only exists in the browser, so it is read after the first render
-  // (reading it earlier would make the server and browser HTML differ).
+  // Function to load recurring orders based on active session email
+  const loadUserOrders = () => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    if (activeEmail) {
+      try {
+        const saved = localStorage.getItem(`reoccurringOrders_${activeEmail}`);
+        setReoccurringOrders(saved ? JSON.parse(saved) : []);
+      } catch {
+        setReoccurringOrders([]);
+      }
+    } else {
+      setReoccurringOrders([]);
+    }
+  };
+
+  // Load cart and listen for user login/logout events on mount
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     try {
       const raw = sessionStorage.getItem(CART_KEY);
       if (raw) setCart(JSON.parse(raw));
-    } catch { /* ignore a damaged cart */ }
+    } catch { /* ignore */ }
+
+    loadUserOrders();
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
+
+    // Listen for custom login/logout triggers across the app
+    const handleAuthChange = () => loadUserOrders();
+    window.addEventListener('user-auth-changed', handleAuthChange);
+    return () => window.removeEventListener('user-auth-changed', handleAuthChange);
   }, []);
 
   useEffect(() => {
@@ -81,6 +104,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCart([]);
   }, []);
 
+  const saveCartAsReoccurring = useCallback(() => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    if (!activeEmail) {
+      alert('Please sign in to save a reoccurring order.');
+      return;
+    }
+
+    const productsToSave: Product[] = cart.map((line) => ({
+      id: line.id,
+      issue: 0,
+      title: line.title,
+      author: 'Catalog Item',
+      illustrator: 'Unknown',
+      type: 'Catalog Order',
+      description: '',
+      price: line.price,
+      coverImage: line.coverImage || '/DRNOSlogo.png',
+    }));
+
+    setReoccurringOrders((prevOrders) => {
+      const existingIds = new Set(prevOrders.map((item) => item.id));
+      const uniqueNewItems = productsToSave.filter((item) => !existingIds.has(item.id));
+      const updatedOrders = [...prevOrders, ...uniqueNewItems];
+
+      try {
+        localStorage.setItem(`reoccurringOrders_${activeEmail}`, JSON.stringify(updatedOrders));
+      } catch { /* ignore */ }
+
+      return updatedOrders;
+    });
+  }, [cart]);
+
+  const removeReoccurringOrder = useCallback((idToRemove: string) => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    setReoccurringOrders((prev) => {
+      const updated = prev.filter((item) => item.id !== idToRemove);
+      if (activeEmail) {
+        try {
+          localStorage.setItem(`reoccurringOrders_${activeEmail}`, JSON.stringify(updated));
+        } catch { /* ignore */ }
+      }
+      return updated;
+    });
+  }, []);
+
+  const clearReoccurringOrders = useCallback(() => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    setReoccurringOrders([]);
+    if (activeEmail) {
+      try {
+        localStorage.removeItem(`reoccurringOrders_${activeEmail}`);
+      } catch { /* ignore */ }
+    }
+  }, []);
+
   const value = useMemo<AppState>(
     () => ({
       ready,
@@ -93,8 +171,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       itemCount: cart.length,
       totalQty: cart.reduce((s, l) => s + l.quantity, 0),
       total: orderTotal(cart),
+      reoccurringOrders,
+      saveCartAsReoccurring,
+      removeReoccurringOrder,
+      clearReoccurringOrders,
     }),
-    [ready, cart, addToCart, setQuantity, removeFromCart, clearCart, resetCart]
+    [
+      ready,
+      cart,
+      addToCart,
+      setQuantity,
+      removeFromCart,
+      clearCart,
+      resetCart,
+      reoccurringOrders,
+      saveCartAsReoccurring,
+      removeReoccurringOrder,
+      clearReoccurringOrders,
+    ]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

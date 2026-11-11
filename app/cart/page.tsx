@@ -8,7 +8,7 @@ import { OrderReceipt, submitOrder } from '@/app/lib/api';
 
 export default function CartPage() {
   const router = useRouter();
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty } = useApp();
+  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring } = useApp();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
@@ -35,12 +35,11 @@ export default function CartPage() {
     }
   };
 
-  const handleLogout = (e: React.MouseEvent) => {
-    e.preventDefault();
-    sessionStorage.removeItem('userEmail');
-    sessionStorage.removeItem('featuredItems');
-    window.location.href = '/';
-  };
+const handleLogout = (e: React.MouseEvent) => {
+  e.preventDefault();
+  sessionStorage.clear(); // Clears userEmail and all tab session data
+  window.location.href = '/'; // Forces a full reload back to the login page
+};
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,16 +135,15 @@ export default function CartPage() {
           </div>
 
           <div className="space-y-2 pt-2">
-            <button
-              onClick={() => {
-                router.push('/reoccurringOrder');
-                setIsSidebarOpen(false);
-                console.log('Reoccurring Orders clicked');
-              }}
-              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
-            >
-              Reoccurring Orders
-            </button>
+<button
+  onClick={() => {
+    router.push('/reoccurringOrder');
+    setIsSidebarOpen(false);
+  }}
+  className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+>
+  Saved Orders
+</button>
 
             <button
               onClick={() => {
@@ -277,12 +275,12 @@ export default function CartPage() {
 
                 <p className="text-xs text-slate-500 text-center">OR</p>
 
-                 <button type="submit" disabled={busy} className="w-full bg-amber-300 text-[#1b2a4a] font-bold py-2.5 rounded-xl hover:bg-amber-200 disabled:opacity-60">
-                  {busy ? 'Placing your order...' : 'Save Order'}
+                <button type="button" onClick={() => { saveCartAsReoccurring(); alert('Your order has been saved to Reoccurring Orders (Check Side Panel)'); }} disabled={busy} className="w-full bg-amber-300 text-[#1b2a4a] font-bold py-2.5 rounded-xl hover:bg-amber-200 disabled:opacity-60">
+                  {busy ? 'Saving your order...' : 'Save Order'}
                 </button>
 
                 <p className="text-xs text-slate-500 text-center">
-                  Your order will be saved in "Reoccurring Orders" on the side panel.
+                  Your order will be saved in "Saved Orders" on the side panel.
                 </p>
 
               </form>

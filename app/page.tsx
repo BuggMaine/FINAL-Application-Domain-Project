@@ -30,6 +30,7 @@ export default function Home() {
 
       sessionStorage.setItem('featuredItems', JSON.stringify(featured));
       sessionStorage.setItem('userEmail', email);
+      window.dispatchEvent(new Event('user-auth-changed'));
       router.push('/mainMenu');
     } catch (err) {
       console.error('Error loading CSV for session:', err);
@@ -39,13 +40,12 @@ export default function Home() {
   return (
     <div className="bg-blue-400 min-h-screen flex flex-col">
      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white py-4 px-3 shadow-md">
-  <div className="flex items-center justify-between relative h-12">
+       <div className="flex items-center justify-between relative h-12">
         <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
           <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
         </h1>
         </div>
       </header>
-
 
       <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2">
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -71,7 +71,7 @@ export default function Home() {
 
           <button
             type="submit"
-            className="w-full bg-red-600 text-white font-bold py-2 px-4 rounded-md hover:bg-red-500 transition-colors duration-300"
+            className="w-full bg-red-600 text-white font-bold py-2 px-4 rounded-md hover:bg-red-500 transition-colors duration-300 cursor-pointer"
           >
             Begin Order
           </button>
