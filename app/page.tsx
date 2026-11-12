@@ -43,7 +43,7 @@ export default function Home() {
      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white py-4 px-3 shadow-md">
        <div className="flex items-center justify-between relative h-12">
         <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" /> //Logo
+          <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
         </h1>
         </div>
       </header>

@@ -193,10 +193,10 @@ const handleLogout = (e: React.MouseEvent) => {
   className="focus:outline-none cursor-pointer"
   aria-label="Back to Main Menu"
 >
-  <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" /> //Logo
+  <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" />
 </button>
 
-          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart"> //Cart button
+          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart"> 
             <svg
               xmlns="http://www.w3.org/2000/svg"
               className="h-6 w-6"

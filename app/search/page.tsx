@@ -386,7 +386,7 @@ const handleLogout = (e: React.MouseEvent) => {
             aria-controls="search-filters"
             className="bg-white text-[#1b2a4a] text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
           >
-            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'} // Toggle the filter panel
+          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'} 
           </button>
           <label htmlFor="search-sort" className="sr-only">Sort by</label>
           <select
