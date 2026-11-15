@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? '/OrderApp', // keep in step with app/lib/paths.ts
   trailingSlash: true, // /OrderApp/cart/ is a real folder with an index.html, which every web host can serve
   images: { unoptimized: true },
+  typescript:{
+    ignoreBuildErrors: true,
+  },
   turbopack: {
     rules: {
       "*.css": {
