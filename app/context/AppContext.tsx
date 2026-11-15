@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { orderTotal } from '@/app/lib/api';
 import { Product } from '../data/catalog';
+import { withBase } from '@/app/lib/paths';
 
 export interface CartLine {
   id: string;
@@ -120,7 +121,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       type: 'Catalog Order',
       description: '',
       price: line.price,
-      coverImage: line.coverImage || '/DRNOSlogo.png',
+      coverImage: line.coverImage || withBase('/DRNOSlogo.png'),
     }));
 
     setReoccurringOrders((prevOrders) => {

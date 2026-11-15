@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { withBase } from '@/app/lib/paths';
 
 function ProductDetailContent() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Track whether the sidebar is open
@@ -13,8 +14,8 @@ function ProductDetailContent() {
   const [quantity, setQuantity] = useState(1); // Track the quantity of the product
   
   // Reading the ID from URL query string (?id=...)
-  const params = useParams(); // Get the URL parameters
-  const id = params.id as string; // Get the product ID from the URL parameters
+  const searchParams = useSearchParams(); // Get the URL query string
+  const id = searchParams.get('id') ?? ''; // Get the product ID from ?id=... in the address
   
   const router = useRouter(); // Get the router for navigation
   const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Get cart functions and totals from the app context
@@ -44,7 +45,7 @@ function ProductDetailContent() {
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
-  window.location.href = '/'; // Forces a full reload back to the login page
+  window.location.href = withBase('/'); // Forces a full reload back to the login page
 };
 
   if (loading) { // Loading statement if required
@@ -193,10 +194,10 @@ const handleLogout = (e: React.MouseEvent) => {
   className="focus:outline-none cursor-pointer"
   aria-label="Back to Main Menu"
 >
-  <img src="/DRNOSlogo.png" alt="Dr. No's Logo" className="h-12 inline-block mr-2" />
+  <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Logo" className="h-12 inline-block mr-2" />
 </button>
 
-          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart"> 
+          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               className="h-6 w-6"

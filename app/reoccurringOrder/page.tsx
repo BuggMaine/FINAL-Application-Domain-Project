@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { withBase } from '@/app/lib/paths';
 
 export default function MenuPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
@@ -16,7 +17,7 @@ export default function MenuPage() {
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
-  window.location.href = '/'; // Forces a full reload back to the login page
+  window.location.href = withBase('/'); // Forces a full reload back to the login page
 };
 
   // Handle search submission to route to search page
@@ -154,7 +155,7 @@ const handleLogout = (e: React.MouseEvent) => {
             aria-label="Back to Main Menu"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+            <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
           </button>
 
           {/* Shopping Cart Icon */}
@@ -223,7 +224,7 @@ const handleLogout = (e: React.MouseEvent) => {
                 >
                   <div
                     className="space-y-1 pr-2 truncate text-center cursor-pointer"
-                    onClick={() => router.push(`/product/${item.id}`)} // Navigate to the product page
+                    onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}`)} // Navigate to the product page
                     >
                     <p className="text-[#1b2a4a] text-sm text-center font-semibold truncate">{item.title}</p>
                     <p className="text-emerald-600 font-bold text-base text-center">

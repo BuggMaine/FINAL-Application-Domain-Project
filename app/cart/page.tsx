@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
+import { withBase } from '@/app/lib/paths';
 
 export default function CartPage() {
   const router = useRouter(); // Router for navigation
@@ -39,7 +40,7 @@ export default function CartPage() {
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
-  window.location.href = '/'; // Forces a full reload back to the login page
+  window.location.href = withBase('/'); // Forces a full reload back to the login page
 };
 
   // Handle search submission
@@ -187,7 +188,7 @@ const handleLogout = (e: React.MouseEvent) => {
             aria-label="Back to Main Menu"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+            <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
           </button>
         </div>
 
@@ -238,7 +239,7 @@ const handleLogout = (e: React.MouseEvent) => {
               <div key={line.id} className="bg-white rounded-2xl p-3 shadow-sm space-y-1">
                 <button
                   type="button"
-                  onClick={() => router.push(`/product/${line.id}`)}
+                  onClick={() => router.push(`/product?id=${encodeURIComponent(line.id)}`)}
                   className="text-left font-semibold hover:underline cursor-pointer focus:outline-none block w-full"
                 >
                   <p className="text-[#1b2a4a] text-sm break-words">{line.title}</p>

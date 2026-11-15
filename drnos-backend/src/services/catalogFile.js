@@ -3,22 +3,33 @@
 // the file is simply re-read when it changes.
 //
 // The CSV has NO header row; columns are read by position:
-//   0 SKU, 2 title, 8 price ("PI" or blank = price inquiry, no price yet)
+//   0 SKU, 1 title, 9 price ("PI" or blank = price inquiry, no price yet)
 // Rows without a SKU or title are ignored, and if a SKU appears twice the last row wins.
-// These are the same rules the front end's /api/catalog route uses.
+// These are the same rules the website and php/orders.php use (the column list is in app/data/catalog.ts).
+//
+// This Node server is only for developing on your own computer. On Buck's website orders are sent by php/orders.php.
 const fs = require('fs');
 const path = require('path');
 const { parse } = require('csv-parse/sync');
 
+const PUBLIC_DIR = path.resolve(__dirname, '../../../public'); // the catalogs the website shows
 const DATA_DIR = path.resolve(__dirname, '../../data');
 
 let cache = { file: null, mtimeMs: 0, items: new Map() };
 
 function findCsv() {
   if (process.env.CATALOG_FILE) return path.resolve(process.env.CATALOG_FILE);
-  const files = fs.existsSync(DATA_DIR) ? fs.readdirSync(DATA_DIR).filter((f) => f.toLowerCase().endsWith('.csv')) : [];
-  if (files.length === 0) throw new Error(`No .csv file found in ${DATA_DIR}`);
-  return path.join(DATA_DIR, files.sort()[0]);
+  // The newest .csv in the website's public folder, else in data/
+  for (const dir of [PUBLIC_DIR, DATA_DIR]) {
+    if (!fs.existsSync(dir)) continue;
+    const files = fs
+      .readdirSync(dir)
+      .filter((f) => f.toLowerCase().endsWith('.csv'))
+      .map((f) => path.join(dir, f))
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+    if (files.length > 0) return files[0];
+  }
+  throw new Error(`No .csv file found in ${PUBLIC_DIR} or ${DATA_DIR}`);
 }
 
 function cleanPrice(value) {
@@ -44,9 +55,9 @@ function getCatalog() {
   const items = new Map();
   for (const row of records) {
     const sku = String(row[0] ?? '').trim();
-    const title = String(row[2] ?? '').trim();
+    const title = String(row[1] ?? '').trim(); // column positions of Buck's CSV: see app/data/catalog.ts
     if (!sku || !title) continue;
-    items.set(sku, { sku, title, price: cleanPrice(row[8]) });
+    items.set(sku, { sku, title, price: cleanPrice(row[9]) });
   }
   cache = { file, mtimeMs, items };
   return items;
