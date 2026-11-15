@@ -1,7 +1,11 @@
-// The only call to the back end (drnos-backend): sending a completed order.
-// The back end does not save anything. It checks the order and sends two emails.
+// The only call to the order sender: sending a completed order.
+// On Buck's website that is orders.php (the php folder), which sits next to the app.
+// It does not save anything. It checks the order and sends two emails.
+import { PHP_URL } from '@/app/lib/paths';
+import { getCatalogName } from '@/app/data/catalog';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+// Where orders are sent. For local development with the Node back end, set NEXT_PUBLIC_ORDER_URL (see .env.local.example).
+export const ORDER_URL = process.env.NEXT_PUBLIC_ORDER_URL || `${PHP_URL}/orders.php`;
 
 export interface OrderReceipt {
   reference: string; // e.g. DN-261106-7QK2; printed in both emails, not stored anywhere
@@ -25,10 +29,11 @@ export async function submitOrder(
 ): Promise<OrderReceipt> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api/orders`, {
+    const catalog = await getCatalogName(); // so prices are checked against the catalog the customer was looking at
+    res = await fetch(ORDER_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name, items }),
+      body: JSON.stringify({ email, name, items, catalog }),
     });
   } catch {
     throw new ApiError('Cannot reach the server. Check your connection and try again.', 0);

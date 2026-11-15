@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { useApp } from '@/app/context/AppContext';
+import { withBase } from '@/app/lib/paths';
 
 // ---------------------------------------------------------------------------
 // Search filters
@@ -102,7 +103,7 @@ function SearchContent() {
 const handleLogout = (e: React.MouseEvent) => {
   e.preventDefault();
   sessionStorage.clear(); // Clears userEmail and all tab session data
-  window.location.href = '/'; // Forces a full reload back to the login page
+  window.location.href = withBase('/'); // Forces a full reload back to the login page
 };
 
   // Search form submission handler. Redirects to the search page with the query.
@@ -275,8 +276,8 @@ const handleLogout = (e: React.MouseEvent) => {
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
+                router.push('/reoccurringOrder');
                 setIsSidebarOpen(false);
-                console.log('Saved orders clicked');
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
@@ -315,8 +316,8 @@ const handleLogout = (e: React.MouseEvent) => {
           </button>
 
           <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-            <a href="/mainMenu">
-              <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+            <a href={withBase('/mainMenu')}>
+              <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
             </a>
           </h1>
 
@@ -386,7 +387,7 @@ const handleLogout = (e: React.MouseEvent) => {
             aria-controls="search-filters"
             className="bg-white text-[#1b2a4a] text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
           >
-          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'} 
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'}
           </button>
           <label htmlFor="search-sort" className="sr-only">Sort by</label>
           <select
@@ -396,7 +397,7 @@ const handleLogout = (e: React.MouseEvent) => {
             className="flex-1 min-w-0 bg-white text-[#1b2a4a] text-xs font-semibold px-2 py-1.5 rounded-xl shadow-sm border border-slate-200"
           >
             {SORTS.map((s) => (
-              <option key={s.key} value={s.key}>{s.label}</option> // Render each sort option
+              <option key={s.key} value={s.key}>{s.label}</option>
             ))}
           </select>
         </div>
@@ -523,7 +524,7 @@ const handleLogout = (e: React.MouseEvent) => {
           {filteredProducts.slice(0, visibleCount).map((item, index) => (
             <div
               key={`${item.id}-${index}`}
-              onClick={() => router.push(`/product/${item.id}`)}
+              onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}`)}
               className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between box-border"
             >
               <div className="space-y-1 text-left">
