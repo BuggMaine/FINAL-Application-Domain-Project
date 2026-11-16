@@ -1,8 +1,10 @@
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/app/context/AppContext';
+import { useApp, isPI } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
 
@@ -105,6 +107,8 @@ const handleLogout = (e: React.MouseEvent) => {
               Current mailing and order discounts show here.
             </p>
           </div>
+
+          <CatalogLinks />
 
           <div className="space-y-2 pt-2">
             <button
@@ -228,8 +232,9 @@ const handleLogout = (e: React.MouseEvent) => {
                     >
                     <p className="text-[#1b2a4a] text-sm text-center font-semibold truncate">{item.title}</p>
                     <p className="text-emerald-600 font-bold text-base text-center">
-                      ${item.price?.toFixed(2)}
+                      {isPI(item.price) ? 'Price to be confirmed' : `$${item.price.toFixed(2)}`}
                     </p>
+                    <p className="text-slate-600 text-xs font-semibold text-center">Qty: {item.quantity ?? 1}</p>
                   </div>
                   <button
                     onClick={() => removeReoccurringOrder(item.id)} // Remove the saved order

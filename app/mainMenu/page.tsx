@@ -1,5 +1,7 @@
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
@@ -11,7 +13,7 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
+  const { addToCart, resetCart, itemCount, totalQty, piQty, total } = useApp(); // Cart context state and actions
 
   //Randomizer for featured items. Pulls a random 4 comics from csv and displays it to menu. Shuffle button paired with it later to shuffle comics.
   const handleRandomize = async () => {
@@ -135,6 +137,8 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
+          <CatalogLinks />
+
           <div className="space-y-2 pt-2">
 
             {/*Sidebar button for "Saved Orders" names do not match currently*/}
@@ -226,6 +230,7 @@ const handleLogout = (e: React.MouseEvent) => {
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: {itemCount}</span>
         <span>Qty: {totalQty}</span>
+        {piQty > 0 && <span>PI: {piQty}</span>}
         <span>Total: ${total.toFixed(2)}</span>
       </div>
 

@@ -1,5 +1,7 @@
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
+
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -60,7 +62,7 @@ function SearchContent() {
   const [searchQuery, setSearchQuery] = useState(query); // Sync search input with current query
   const [catalog, setCatalog] = useState<Product[]>([]); // Store the catalog data
   const [loading, setLoading] = useState(true); // Track loading state
-  const { addToCart, itemCount, totalQty, total } = useApp(); // Get cart state and actions from the app context
+  const { addToCart, itemCount, totalQty, piQty, total } = useApp(); // Get cart state and actions from the app context
 
   // Filter choices, read from the page address
   const cat = searchParams.get('cat') || '';
@@ -273,6 +275,8 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
+          <CatalogLinks />
+
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
@@ -361,6 +365,7 @@ const handleLogout = (e: React.MouseEvent) => {
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: {itemCount}</span>
         <span>Qty: {totalQty}</span>
+        {piQty > 0 && <span>PI: {piQty}</span>}
         <span>Total: ${total.toFixed(2)}</span>
       </div>
 

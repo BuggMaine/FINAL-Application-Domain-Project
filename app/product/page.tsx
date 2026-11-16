@@ -1,5 +1,7 @@
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
+
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
@@ -18,7 +20,7 @@ function ProductDetailContent() {
   const id = searchParams.get('id') ?? ''; // Get the product ID from ?id=... in the address
   
   const router = useRouter(); // Get the router for navigation
-  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Get cart functions and totals from the app context
+  const { addToCart, resetCart, itemCount, totalQty, piQty, total } = useApp(); // Get cart functions and totals from the app context
 
   useEffect(() => { // Load product details when the ID changes
     async function loadProduct() { // Load the product details from the catalog
@@ -148,6 +150,8 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
+          <CatalogLinks />
+
           <div className="space-y-2 pt-2">
             <button
               onClick={() => {
@@ -235,6 +239,7 @@ const handleLogout = (e: React.MouseEvent) => {
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: {itemCount}</span>
         <span>Qty: {totalQty}</span>
+        {piQty > 0 && <span>PI: {piQty}</span>}
         <span>Total: ${total.toFixed(2)}</span>
       </div>
 

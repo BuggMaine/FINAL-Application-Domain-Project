@@ -1,9 +1,11 @@
 // Cart and checkout. The email and name typed here are sent with the order and are not kept anywhere.
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/app/context/AppContext';
+import { useApp, isPI } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
 import { withBase } from '@/app/lib/paths';
 
@@ -138,6 +140,8 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
+          <CatalogLinks />
+
           <div className="space-y-2 pt-2">
             {/* Saved Orders button in side panel (names do not match currently) */}
 <button
@@ -244,7 +248,7 @@ const handleLogout = (e: React.MouseEvent) => {
                 >
                   <p className="text-[#1b2a4a] text-sm break-words">{line.title}</p>
                 </button>
-                <p className="text-emerald-600 text-sm font-bold">${line.price.toFixed(2)}</p>
+                <p className="text-emerald-600 text-sm font-bold">{isPI(line.price) ? 'Price to be confirmed' : `$${line.price.toFixed(2)}`}</p>
                 <div className="flex items-center gap-2">
                   <button aria-label="Decrease quantity" onClick={() => setQuantity(line.id, line.quantity - 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">−</button>
                   <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>

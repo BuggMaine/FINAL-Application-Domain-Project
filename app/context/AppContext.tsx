@@ -13,6 +13,12 @@ export interface CartLine {
   quantity: number;
 }
 
+// A saved item remembers how many the customer had in the cart (older saves have no quantity: treated as 1).
+export type SavedItem = Product & { quantity?: number };
+
+// PI = price inquiry: the catalog has no price (stored as 0), the shop confirms it later.
+export const isPI = (price: number | null | undefined) => !(Number(price) > 0);
+
 type CartItemInfo = Omit<CartLine, 'quantity'>;
 
 interface AppState {
@@ -25,8 +31,9 @@ interface AppState {
   resetCart: () => void;
   itemCount: number;
   totalQty: number;
+  piQty: number;
   total: number;
-  reoccurringOrders: Product[];
+  reoccurringOrders: SavedItem[];
   saveCartAsReoccurring: () => void;
   removeReoccurringOrder: (id: string) => void;
   clearReoccurringOrders: () => void;
@@ -40,7 +47,7 @@ const Ctx = createContext<AppState | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [reoccurringOrders, setReoccurringOrders] = useState<Product[]>([]);
+  const [reoccurringOrders, setReoccurringOrders] = useState<SavedItem[]>([]);
 
   // Function to load recurring orders based on active session email
   const loadUserOrders = () => {
@@ -112,7 +119,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const productsToSave: Product[] = cart.map((line) => ({
+    const productsToSave: SavedItem[] = cart.map((line) => ({
+      quantity: line.quantity,
       id: line.id,
       issue: 0,
       title: line.title,
@@ -125,9 +133,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
 
     setReoccurringOrders((prevOrders) => {
+      // An item that is already saved keeps its place but takes the quantity from this cart.
+      const newById = new Map(productsToSave.map((item) => [item.id, item]));
       const existingIds = new Set(prevOrders.map((item) => item.id));
-      const uniqueNewItems = productsToSave.filter((item) => !existingIds.has(item.id));
-      const updatedOrders = [...prevOrders, ...uniqueNewItems];
+      const updatedOrders = [
+        ...prevOrders.map((item) => (newById.has(item.id) ? { ...item, quantity: newById.get(item.id)!.quantity } : item)),
+        ...productsToSave.filter((item) => !existingIds.has(item.id)),
+      ];
 
       try {
         localStorage.setItem(`reoccurringOrders_${activeEmail}`, JSON.stringify(updatedOrders));
@@ -171,6 +183,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resetCart,
       itemCount: cart.length,
       totalQty: cart.reduce((s, l) => s + l.quantity, 0),
+      piQty: cart.filter((l) => isPI(l.price)).reduce((s, l) => s + l.quantity, 0),
       total: orderTotal(cart),
       reoccurringOrders,
       saveCartAsReoccurring,
