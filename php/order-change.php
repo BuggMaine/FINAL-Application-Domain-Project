@@ -1,12 +1,15 @@
 <?php
-// POST order-change.php: the customer asks the shop to REMOVE items from an order they already sent.
+// POST order-change.php: the customer changes something they already sent. Two kinds of request:
+//   1. (default) REMOVE items from an order they sent.
+//   2. "kind": "stop-series": STOP a recurring series (take it off the shop's recurring list).
 // Nothing is saved. The shop gets an email (reply-to = customer) and the customer gets a copy.
 //
 // The web page sends JSON:
 //   { "email": "...", "name": "...", "reference": "DN-261116-ABCD", "catalog": "KSU_Nov26",
 //     "items": [ {"id": "SKU", "title": "text shown in the app", "quantity": 1} ] }
+// Stopping a series sends { "email", "name", "kind": "stop-series", "series": [ {"keyword": "IRON MAN"} ] }.
 // The shop does not keep orders here, so it checks the reference against the original order email.
-// This is only a request: the shop confirms by email (an order that is already processed may not be changeable).
+// This is only a request: the shop makes the change and confirms by email.
 // Written to work on PHP 7.2 and newer.
 $config = require __DIR__ . '/config.php';
 require __DIR__ . '/lib.php';
@@ -42,6 +45,53 @@ if (isset($body['name']) && $body['name'] !== '' && $body['name'] !== null) {
     }
 }
 
+// ---------- Stop recurring series ----------
+if (isset($body['kind']) && $body['kind'] === 'stop-series') {
+    if (!isset($body['series']) || !is_array($body['series']) || count($body['series']) === 0 || count($body['series']) > 20) {
+        dn_fail(400, 'Choose at least one series to stop');
+    }
+    $series = array();
+    foreach ($body['series'] as $s) {
+        $kw = is_array($s) && isset($s['keyword']) && is_string($s['keyword']) ? trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $s['keyword'])) : '';
+        if ($kw === '' || strlen($kw) > 150) {
+            dn_fail(400, 'Every series needs a name');
+        }
+        $series[strtoupper($kw)] = $kw;
+    }
+    $series = array_values($series);
+    $when = date('F j, Y g:i A');
+    $shop = $config['SHOP_NAME'];
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $suffix = '';
+    for ($i = 0; $i < 4; $i++) {
+        $suffix .= $chars[random_int(0, strlen($chars) - 1)];
+    }
+    $stopRef = 'DN-S-' . date('ymd') . '-' . $suffix;
+    $who = $name !== '' ? $name . ' <' . $email . '>' : $email;
+    $list = '';
+    $li = '';
+    foreach ($series as $kw) {
+        $list .= '  - ' . $kw . "\n";
+        $li .= '<li>' . dn_h($kw) . '</li>';
+    }
+    $shopText = "Stop recurring order $stopRef\nSent: $when\nCustomer: $who\n(Reply to this email to reach the customer.)\n\nPlease REMOVE these series from this customer's recurring list:\n$list";
+    $shopHtml = '<div style="font-family:Arial,sans-serif;font-size:14px"><p><strong>Stop recurring order ' . dn_h($stopRef) . '</strong><br>Sent: ' . dn_h($when)
+        . '<br>Customer: ' . dn_h($who) . ' <em>(reply to this email to reach the customer)</em></p><p>Please <strong>REMOVE</strong> these series from this customer\'s recurring list:</p><ul>' . $li . '</ul></div>';
+    $greeting = $name !== '' ? "Hi $name," : 'Hi,';
+    $note = "We have asked $shop to stop setting aside new issues of these series for you. Issues you already ordered are not affected. $shop will confirm by email. We do not keep your email or your order on our server, so please keep this message.";
+    $custText = "$greeting\n\nYour request to stop these recurring series was sent:\n$list\nReference: $stopRef\nDate: $when\n\n$note\n\n$shop\n";
+    $custHtml = '<div style="font-family:Arial,sans-serif;font-size:14px"><p>' . dn_h($greeting) . '</p><p>Your request to stop these recurring series was sent:</p><ul>' . $li . '</ul>'
+        . '<p><strong>Reference:</strong> ' . dn_h($stopRef) . '<br><strong>Date:</strong> ' . dn_h($when) . '</p><p>' . dn_h($note) . '</p><p>' . dn_h($shop) . '</p></div>';
+    if (!dn_send($config['STORE_EMAIL'], 'Stop recurring order ' . $stopRef, $shopText, $shopHtml, $config['MAIL_FROM'], $email, $config['ENVELOPE_FROM'])) {
+        error_log("Dr No stop-series $stopRef: could not email the shop");
+        dn_fail(502, 'We could not send your request to the shop. Nothing was changed. Please try again in a few minutes.');
+    }
+    $receiptSent = dn_send($email, "Your $shop request to stop recurring orders $stopRef", $custText, $custHtml, $config['MAIL_FROM'], $config['STORE_EMAIL'], $config['ENVELOPE_FROM']);
+    error_log('Dr No stop-series ' . $stopRef . ': ' . count($series) . ' series, receipt ' . ($receiptSent ? 'sent' : 'NOT sent')); // no customer details are logged
+    dn_reply(201, array('reference' => $stopRef, 'receipt_sent' => (bool)$receiptSent, 'series' => $series));
+}
+
+// ---------- Remove items from a sent order ----------
 // Same shape the order sender hands out: DN-yymmdd-XXXX
 $reference = isset($body['reference']) && is_string($body['reference']) ? strtoupper(trim($body['reference'])) : '';
 if (!preg_match('/^DN-\d{6}-[A-Z0-9]{4}$/', $reference)) {
@@ -114,7 +164,7 @@ $shopSubject = 'Item removal request ' . $reference . ' (' . $changeRef . ')';
 
 // Email to the customer
 $greeting = $name !== '' ? "Hi $name," : 'Hi,';
-$note = "We have asked $shop to remove these from your order. $shop will confirm by email; if the order has already been prepared, they will contact you. We do not keep your email or your order on our server, so please keep this message.";
+$note = "We have asked $shop to remove these from your order. $shop will update your order and confirm by email; if the order has already been prepared, they will contact you. We do not keep your email or your order on our server, so please keep this message.";
 $custText = "$greeting\n\nYour request to remove items from order $reference was sent.\n\nRequest reference: $changeRef\nDate: $when\n\nItems to remove:\n$list\n$note\n\n$shop\n";
 $custHtml = '<div style="font-family:Arial,sans-serif;font-size:14px"><p>' . dn_h($greeting) . '</p><p>Your request to remove items from order <strong>' . dn_h($reference) . '</strong> was sent.</p>'
     . '<p><strong>Request reference:</strong> ' . dn_h($changeRef) . '<br><strong>Date:</strong> ' . dn_h($when) . '</p>' . $table

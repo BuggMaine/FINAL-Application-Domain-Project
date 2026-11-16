@@ -7,8 +7,102 @@ import { useRouter } from 'next/navigation';
 import { useApp, isPI } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
-import { requestItemRemoval } from '@/app/lib/api';
-import type { SentOrder, SentOrderItem } from '@/app/context/AppContext';
+import { requestItemRemoval, stopRecurringSeries } from '@/app/lib/api';
+import type { SentOrder, SentOrderItem, RecurringSeries } from '@/app/context/AppContext';
+
+// Standard cover of an issue: "COVER A" / "CVR A" if the title says so, otherwise the first row of that issue.
+const isCoverA = (title: string) => /\b(COVER|CVR) A\b/i.test(title);
+
+// "Recurring Series": the series this customer asked the shop to set aside. The shop keeps the real list.
+// For each series we look in this month's catalog for the next issue, so it can be added to the cart.
+function RecurringSection() {
+  const { ready, recurringSeries, removeRecurringSeries, addToCart } = useApp();
+  const [catalog, setCatalog] = useState<Product[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    getCatalogFromCSV().then((items) => { if (alive) setCatalog(items); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // Next issue in this month's catalog: the lowest issue number above "last ordered".
+  const nextIssue = (s: RecurringSeries): Product | null => {
+    const rows = catalog.filter((p) => p.keyword && p.keyword.toUpperCase() === s.keyword.toUpperCase() && p.issue > s.lastIssue);
+    if (rows.length === 0) return null;
+    const lowest = Math.min(...rows.map((p) => p.issue));
+    const issueRows = rows.filter((p) => p.issue === lowest);
+    return issueRows.find((p) => isCoverA(p.title)) ?? issueRows[0];
+  };
+
+  const toggle = (keyword: string) =>
+    setSelected((prev) => (prev.includes(keyword) ? prev.filter((k) => k !== keyword) : [...prev, keyword]));
+
+  const stop = async () => {
+    const chosen = recurringSeries.filter((s) => selected.includes(s.keyword));
+    if (chosen.length === 0) { setError('Tick at least one series to stop.'); return; }
+    if (!window.confirm(`Ask the shop to stop setting aside: ${chosen.map((s) => s.keyword).join(', ')}?`)) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const receipt = await stopRecurringSeries(chosen[0].email, chosen[0].name, chosen.map((s) => s.keyword));
+      removeRecurringSeries(chosen.map((s) => s.keyword));
+      setSelected([]);
+      setMessage(`Request ${receipt.reference} sent to the shop.${receipt.receipt_sent ? ' We emailed you a copy.' : ''}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send your request. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 pt-4">
+      <h3 className="text-lg text-center font-bold text-[#1b2a4a]">Recurring Series</h3>
+      {message && <p role="status" className="text-sm font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 rounded-md p-2">{message}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>}
+      {!ready ? null : recurringSeries.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+          <p className="text-slate-500 text-sm">No recurring series yet.</p>
+          <p className="text-slate-400 text-xs mt-1">In your cart, tick &quot;Also set aside every new issue&quot; on an issue of a series.</p>
+        </div>
+      ) : (
+        <>
+          {recurringSeries.map((s) => {
+            const next = nextIssue(s);
+            return (
+              <div key={s.keyword} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-1 text-left">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" aria-label={`Select ${s.keyword} to stop`} checked={selected.includes(s.keyword)} onChange={() => toggle(s.keyword)} />
+                  <span className="text-[#1b2a4a] text-sm font-bold break-words">{s.keyword}</span>
+                </label>
+                <p className="text-slate-600 text-xs">Last ordered: #{s.lastIssue}</p>
+                {next ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-emerald-700 text-xs font-semibold">#{next.issue} is in this month&apos;s catalog</p>
+                    <button type="button" className="text-xs text-red-600 font-semibold underline shrink-0"
+                      onClick={() => addToCart({ id: next.id, title: next.title, price: next.price, coverImage: next.coverImage, keyword: next.keyword, issue: next.issue })}>
+                      Add to cart
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-slate-500 text-xs">No newer issue in this month&apos;s catalog yet.</p>
+                )}
+              </div>
+            );
+          })}
+          <button type="button" onClick={stop} disabled={busy}
+            className="w-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm disabled:opacity-60">
+            {busy ? 'Sending...' : `Stop selected series${selected.length ? ` (${selected.length})` : ''}`}
+          </button>
+          <p className="text-xs text-white text-center">The shop keeps your recurring list. Stopping emails the shop and sends you a copy.</p>
+        </>
+      )}
+    </section>
+  );
+}
 
 // "Sent Orders": copies of orders sent from this browser. The customer can ask the shop to remove an item;
 // that emails the shop (and the customer). Nothing is stored on the server.
@@ -329,6 +423,7 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
         )}
+        <RecurringSection />
         <SentOrdersSection orders={sentOrders} onRequested={markRemovalRequested} />
       </main>
     </div>

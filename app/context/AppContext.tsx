@@ -11,6 +11,9 @@ export interface CartLine {
   price: number;
   coverImage?: string | null;
   quantity: number;
+  keyword?: string; // series name (Title Keyword column), for the recurring option
+  issue?: number;
+  recurring?: boolean; // customer ticked "also order every new issue of this series"
 }
 
 // A saved item remembers how many the customer had in the cart (older saves have no quantity: treated as 1).
@@ -37,7 +40,18 @@ export interface SentOrder {
 }
 const MAX_SENT_ORDERS = 20; // oldest are dropped
 
-type CartItemInfo = Omit<CartLine, 'quantity'>;
+type CartItemInfo = Omit<CartLine, 'quantity' | 'recurring'>;
+
+// A series the customer set up as a recurring order. The shop keeps the real list (in its email);
+// this copy, kept only in this browser, lets the customer see it and ask to stop it.
+export interface RecurringSeries {
+  keyword: string;
+  lastIssue: number;
+  startedOn: string; // YYYY-MM-DD
+  email: string;
+  name: string;
+}
+const MAX_RECURRING = 20;
 
 interface AppState {
   ready: boolean;
@@ -45,6 +59,7 @@ interface AppState {
   addToCart: (item: CartItemInfo, quantity?: number) => void;
   setQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
+  setRecurring: (id: string, on: boolean) => void;
   clearCart: () => void;
   resetCart: () => void;
   itemCount: number;
@@ -55,6 +70,10 @@ interface AppState {
   saveCartAsReoccurring: () => void;
   removeReoccurringOrder: (id: string) => void;
   clearReoccurringOrders: () => void;
+  recurringSeries: RecurringSeries[];
+  addRecurringSeries: (series: { series: string; last_issue: number }[], email: string, name: string) => void;
+  noteIssuesOrdered: (lines: { keyword?: string; issue?: number }[]) => void;
+  removeRecurringSeries: (keywords: string[]) => void;
   sentOrders: SentOrder[];
   addSentOrder: (order: SentOrder) => void;
   markRemovalRequested: (reference: string, itemIds: string[]) => void;
@@ -70,6 +89,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [reoccurringOrders, setReoccurringOrders] = useState<SavedItem[]>([]);
   const [sentOrders, setSentOrders] = useState<SentOrder[]>([]);
+  const [recurringSeries, setRecurringSeries] = useState<RecurringSeries[]>([]);
 
   // Function to load recurring orders based on active session email
   const loadUserOrders = () => {
@@ -87,9 +107,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         setSentOrders([]);
       }
+      try {
+        const rec = localStorage.getItem(`recurringSeries_${activeEmail}`);
+        setRecurringSeries(rec ? JSON.parse(rec) : []);
+      } catch {
+        setRecurringSeries([]);
+      }
     } else {
       setReoccurringOrders([]);
       setSentOrders([]);
+      setRecurringSeries([]);
     }
   };
 
@@ -134,6 +161,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const setRecurring = useCallback((id: string, on: boolean) => {
+    setCart((prev) => prev.map((l) => (l.id === id ? { ...l, recurring: on } : l)));
+  }, []);
   const removeFromCart = useCallback((id: string) => setCart((prev) => prev.filter((l) => l.id !== id)), []);
   const clearCart = useCallback(() => setCart([]), []);
   const resetCart = useCallback(() => {
@@ -228,6 +258,53 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const saveRecurring = (email: string | null, list: RecurringSeries[]) => {
+    if (!email) return;
+    try { localStorage.setItem(`recurringSeries_${email}`, JSON.stringify(list)); } catch { /* ignore */ }
+  };
+
+  // After an order: remember the series the shop confirmed (one entry per series, highest issue wins).
+  const addRecurringSeries = useCallback((series: { series: string; last_issue: number }[], email: string, name: string) => {
+    if (series.length === 0) return;
+    const activeEmail = sessionStorage.getItem('userEmail');
+    setRecurringSeries((prev) => {
+      const next = [...prev];
+      for (const s of series) {
+        const at = next.findIndex((r) => r.keyword.toUpperCase() === s.series.toUpperCase());
+        if (at >= 0) next[at] = { ...next[at], lastIssue: Math.max(next[at].lastIssue, s.last_issue), email, name };
+        else next.push({ keyword: s.series, lastIssue: s.last_issue, startedOn: new Date().toISOString().slice(0, 10), email, name });
+      }
+      const limited = next.slice(0, MAX_RECURRING);
+      saveRecurring(activeEmail, limited);
+      return limited;
+    });
+  }, []);
+
+  // Ordering an issue of a series that is already recurring moves "last ordered" forward.
+  const noteIssuesOrdered = useCallback((lines: { keyword?: string; issue?: number }[]) => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    setRecurringSeries((prev) => {
+      let changed = false;
+      const next = prev.map((r) => {
+        const top = Math.max(0, ...lines.filter((l) => l.keyword && l.keyword.toUpperCase() === r.keyword.toUpperCase()).map((l) => l.issue ?? 0));
+        if (top > r.lastIssue) { changed = true; return { ...r, lastIssue: top }; }
+        return r;
+      });
+      if (changed) saveRecurring(activeEmail, next);
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const removeRecurringSeries = useCallback((keywords: string[]) => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    const gone = keywords.map((k) => k.toUpperCase());
+    setRecurringSeries((prev) => {
+      const next = prev.filter((r) => !gone.includes(r.keyword.toUpperCase()));
+      saveRecurring(activeEmail, next);
+      return next;
+    });
+  }, []);
+
   const value = useMemo<AppState>(
     () => ({
       ready,
@@ -235,6 +312,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       setQuantity,
       removeFromCart,
+      setRecurring,
       clearCart,
       resetCart,
       itemCount: cart.length,
@@ -245,6 +323,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveCartAsReoccurring,
       removeReoccurringOrder,
       clearReoccurringOrders,
+      recurringSeries,
+      addRecurringSeries,
+      noteIssuesOrdered,
+      removeRecurringSeries,
       sentOrders,
       addSentOrder,
       markRemovalRequested,
@@ -255,12 +337,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       setQuantity,
       removeFromCart,
+      setRecurring,
       clearCart,
       resetCart,
       reoccurringOrders,
       saveCartAsReoccurring,
       removeReoccurringOrder,
       clearReoccurringOrders,
+      recurringSeries,
+      addRecurringSeries,
+      noteIssuesOrdered,
+      removeRecurringSeries,
       sentOrders,
       addSentOrder,
       markRemovalRequested,

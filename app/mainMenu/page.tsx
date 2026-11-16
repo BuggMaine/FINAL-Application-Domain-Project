@@ -272,7 +272,7 @@ const handleLogout = (e: React.MouseEvent) => {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage });
+                  addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage, keyword: item.keyword, issue: item.issue });
                 }}
                 className="bg-red-600 text-white text-xs font-medium px-3.5 py-2 rounded-xl hover:bg-red-700 transition active:scale-95 shrink-0"
               >

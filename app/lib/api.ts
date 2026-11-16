@@ -12,6 +12,7 @@ export interface OrderReceipt {
   receipt_sent: boolean; // false if the customer's copy could not be emailed (the store still got the order)
   items: { id: string; title: string; quantity: number; unit_price: number | null }[];
   total: number; // priced items only
+  recurring?: { series: string; last_issue: number }[]; // series the shop was asked to set aside (empty for a normal order)
 }
 
 // Where item-removal requests are sent (order-change.php sits next to orders.php).
@@ -35,7 +36,7 @@ export class ApiError extends Error {
 export async function submitOrder(
   email: string,
   name: string,
-  items: { id: string; quantity: number }[]
+  items: { id: string; quantity: number; recurring?: boolean }[]
 ): Promise<OrderReceipt> {
   let res: Response;
   try {
@@ -74,6 +75,23 @@ export async function requestItemRemoval(
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(body?.error || `Request failed (${res.status})`, res.status);
   return body as RemovalReceipt;
+}
+
+// Asks the shop to stop setting aside new issues of these series. The server only emails; it saves nothing.
+export async function stopRecurringSeries(email: string, name: string, keywords: string[]): Promise<{ reference: string; receipt_sent: boolean; series: string[] }> {
+  let res: Response;
+  try {
+    res = await fetch(CHANGE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, name, kind: 'stop-series', series: keywords.map((keyword) => ({ keyword })) }),
+    });
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your connection and try again.', 0);
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(body?.error || `Request failed (${res.status})`, res.status);
+  return body;
 }
 
 export function formatPrice(price: number | null | undefined): string {

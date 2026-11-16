@@ -102,7 +102,7 @@ function dn_list_catalogs($dir)
     return $found;
 }
 
-/** Reads one catalog file into array(sku => array('title' => ..., 'price' => float or null)). Last duplicate SKU wins. */
+/** Reads one catalog file into array(sku => array('title', 'price' (float or null), 'keyword' (series name), 'issue' (number, 0 if none))). Last duplicate SKU wins. */
 function dn_load_catalog($file)
 {
     $text = @file_get_contents($file);
@@ -118,7 +118,9 @@ function dn_load_catalog($file)
         }
         $raw = isset($row[DN_COL_PRICE]) ? trim($row[DN_COL_PRICE]) : '';
         $price = (is_numeric($raw) && (float)$raw > 0) ? round((float)$raw, 2) : null; // "PI" or blank = no price yet
-        $catalog[$sku] = array('title' => $title, 'price' => $price);
+        $keyword = isset($row[DN_COL_KEYWORD]) ? trim($row[DN_COL_KEYWORD]) : '';
+        $issue = isset($row[DN_COL_ISSUE]) && ctype_digit(trim($row[DN_COL_ISSUE])) ? (int)trim($row[DN_COL_ISSUE]) : 0;
+        $catalog[$sku] = array('title' => $title, 'price' => $price, 'keyword' => $keyword, 'issue' => $issue);
     }
     return $catalog;
 }

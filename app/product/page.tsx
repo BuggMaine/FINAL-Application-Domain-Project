@@ -302,7 +302,7 @@ const handleLogout = (e: React.MouseEvent) => {
 
           {/* Add to cart and back buttons */}
           <button
-            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage }, quantity)}
+            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage, keyword: product.keyword, issue: product.issue }, quantity)}
             className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
           >
             Add to Cart ({quantity})
