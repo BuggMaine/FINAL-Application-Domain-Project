@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { parseSeries } from '@/app/lib/series';
 
 function ProductDetailContent() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Track whether the sidebar is open
@@ -36,6 +37,8 @@ function ProductDetailContent() {
     if (id) {
       loadProduct();
     } else {
+      // No id in the URL: nothing to load. (Same behaviour as before; the rule is silenced on purpose.)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoading(false);
     }
   }, [id]);
@@ -155,7 +158,7 @@ const handleLogout = (e: React.MouseEvent) => {
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Saved Orders
+              Saved &amp; Standing Orders
             </button>
 
             <button
@@ -301,6 +304,16 @@ const handleLogout = (e: React.MouseEvent) => {
           >
             Add to Cart ({quantity})
           </button>
+
+          {/* Standing orders are chosen in the cart; this is only a hint for numbered series issues. */}
+          {(() => {
+            const s = parseSeries(product.title);
+            return s && !s.isFinal ? (
+              <p className="text-[11px] text-slate-500">
+                Want every issue? Tick &apos;Also order every next issue&apos; in your cart.
+              </p>
+            ) : null;
+          })()}
 
           <button
             onClick={() => router.push('/mainMenu')}

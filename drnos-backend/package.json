@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test:smoke": "node scripts/smoke-test.js"
+    "test:smoke": "node scripts/smoke-test.js",
+    "test:series": "node scripts/series-test.js",
+    "test:email": "node scripts/email-test.js"
   },
   "keywords": [],
   "author": "",

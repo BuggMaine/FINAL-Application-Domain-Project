@@ -1,14 +1,18 @@
 // Cart and checkout. The email and name typed here are sent with the order and are not kept anywhere.
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
+import { parseSeries } from '@/app/lib/series';
 
 export default function CartPage() {
   const router = useRouter(); // Router for navigation
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring } = useApp(); // App context for cart state and actions
+  const {
+    ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring,
+    setStandingOrder, standingOrders, addStandingOrders, markIssueOrdered,
+  } = useApp(); // App context for cart state and actions
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
   const [searchQuery, setSearchQuery] = useState(''); // Search query state
   // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
@@ -18,13 +22,37 @@ export default function CartPage() {
   const [error, setError] = useState(''); // Error state
   const [done, setDone] = useState<OrderReceipt | null>(null); // Order receipt state
 
+  // cacheComponents (next.config.ts) hides this page instead of unmounting it, so state survives
+  // navigation. Clear the one-time checkout results when the page is hidden, so coming back shows the
+  // cart, not the old "Order complete" screen. Name/email are kept. busy is NOT reset here: the
+  // finally in complete() clears it, and clearing it mid-request could allow a duplicate order.
+  useLayoutEffect(() => {
+    return () => {
+      setDone(null);
+      setError('');
+    };
+  }, []);
+
   // Complete the order
   const complete = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
-      const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => ({ id: l.id, quantity: l.quantity })));
+      // standingOrder is only sent on lines where it is ticked, so a normal order is sent exactly as before.
+      const receipt = await submitOrder(
+        email.trim(),
+        name.trim(),
+        cart.map((l) => (l.standingOrder ? { id: l.id, quantity: l.quantity, standingOrder: true } : { id: l.id, quantity: l.quantity }))
+      );
+      // Series this browser already had a standing order for, before this order.
+      const hadStandingOrder = new Set(standingOrders.map((o) => o.seriesKey));
+      addStandingOrders(receipt); // keeps the server-confirmed standing orders in this browser (none for a normal order)
+      // Ordered an issue of a series already on standing order: the next one to set aside is the one after it.
+      for (const item of receipt.items) {
+        const s = parseSeries(item.title);
+        if (s && hadStandingOrder.has(s.seriesKey)) markIssueOrdered(s.seriesKey, s.issue);
+      }
       clearCart();
       setEmail('');
       setDone(receipt);
@@ -53,9 +81,21 @@ const handleLogout = (e: React.MouseEvent) => {
   // Count items with no unit price in the completed order
   const piCount = done ? done.items.filter((i) => i.unit_price === null).length : 0;
 
+  // Ticked "every next issue" boxes, one per series (two covers of a series = one), for the summary.
+  // Display only: the back end works the series out again from its own catalog file.
+  const recurring = new Map<string, { seriesTitle: string; nextIssue: number }>();
+  for (const line of cart) {
+    const s = line.standingOrder ? parseSeries(line.title) : null;
+    if (!s || s.isFinal) continue;
+    const seen = recurring.get(s.seriesKey);
+    if (!seen || s.nextIssue > seen.nextIssue) recurring.set(s.seriesKey, { seriesTitle: s.seriesTitle, nextIssue: s.nextIssue });
+  }
+
   useEffect(() => {
     const savedEmail = sessionStorage.getItem('userEmail');
     if (savedEmail) {
+      // Browser storage only exists after hydration, so the pre-fill has to happen in an effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setEmail(savedEmail);
     }
   }, []);
@@ -138,7 +178,7 @@ const handleLogout = (e: React.MouseEvent) => {
           </div>
 
           <div className="space-y-2 pt-2">
-            {/* Saved Orders button in side panel (names do not match currently) */}
+            {/* "Saved & Standing Orders" button in side panel (route is /reoccurringOrder) */}
 <button
   onClick={() => {
     router.push('/reoccurringOrder');
@@ -146,7 +186,7 @@ const handleLogout = (e: React.MouseEvent) => {
   }}
   className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
 >
-  Saved Orders
+  Saved &amp; Standing Orders
 </button>
 
             {/* not live on any page */}
@@ -214,13 +254,25 @@ const handleLogout = (e: React.MouseEvent) => {
                 ? 'We emailed you a copy. Keep it: it is your record of this order.'
                 : 'The shop received your order, but we could not email you a copy. Please save the reference above.'}
             </p>
+            {done.standing_orders.length > 0 && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-left space-y-1">
+                {done.standing_orders.map((s) => (
+                  <p key={s.series_key} className="text-[#1b2a4a] text-sm break-words">
+                    Standing order started: <span className="font-bold">{s.series_title}</span>, from #{s.starts_with_issue}
+                  </p>
+                ))}
+                <p className="text-slate-500 text-xs">
+                  The shop keeps your standing orders (in its email). This browser keeps a copy so you can see or cancel them.
+                </p>
+              </div>
+            )}
             <p className="text-slate-700 text-sm">
               Items with a price total <span className="font-bold">${done.total.toFixed(2)}</span>
               {piCount > 0 && ` (plus ${piCount} PI ${piCount === 1 ? 'item' : 'items'}, price confirmed by the shop)`}. There
               is no payment in the app: Dr. No&apos;s will contact you by email.
             </p>
             <p className="text-slate-500 text-xs">We do not keep your email or your order. Enter your email again next time.</p>
-            <button onClick={() => router.push('/mainMenu')} className="w-full bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-700">
+            <button onClick={() => { setDone(null); router.push('/mainMenu'); }} className="w-full bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-700">
               Keep Shopping
             </button>
           </div>
@@ -250,6 +302,25 @@ const handleLogout = (e: React.MouseEvent) => {
                   <button aria-label="Increase quantity" onClick={() => setQuantity(line.id, line.quantity + 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">+</button>
                   <button onClick={() => removeFromCart(line.id)} className="ml-auto text-xs text-red-600 font-semibold underline">Remove</button>
                 </div>
+                {(() => {
+                  // Recurring ("standing") order option: only for a numbered series issue that is not the last one.
+                  const s = parseSeries(line.title);
+                  if (!s) return null;
+                  if (s.isFinal) return <p className="text-[11px] text-slate-400 pt-1">Last issue of this series.</p>;
+                  return (
+                    <label className="flex items-start gap-2 pt-2 mt-1 border-t border-slate-100 min-h-11 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={!!line.standingOrder}
+                        onChange={(e) => setStandingOrder(line.id, e.target.checked)}
+                        className="mt-0.5 h-5 w-5 shrink-0 accent-red-600 cursor-pointer"
+                      />
+                      <span className="text-xs text-[#1b2a4a] break-words">
+                        Also order every next issue of <span className="font-bold">{s.seriesTitle}</span> (standard cover)
+                      </span>
+                    </label>
+                  );
+                })()}
               </div>
             ))}
 
@@ -272,9 +343,14 @@ const handleLogout = (e: React.MouseEvent) => {
                     className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]" placeholder="name@email.com" />
                 </div>
 
-                <p className="text-xs text-slate-500">
-                  We email your order to the shop and a copy to you. Your email and order are not saved on our server.
-                </p>
+                {recurring.size > 0 && (
+                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-2.5">
+                    <p className="text-xs text-[#1b2a4a] break-words">
+                      <span className="font-bold">Recurring orders:</span>{' '}
+                      {[...recurring.values()].map((r) => `${r.seriesTitle} from #${r.nextIssue}`).join(', ')}
+                    </p>
+                  </div>
+                )}
 
                 {error && (
                   <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>
@@ -291,7 +367,7 @@ const handleLogout = (e: React.MouseEvent) => {
                 </button>
 
                 <p className="text-xs text-slate-500 text-center">
-                  Your order will be saved in "Saved Orders" on the side panel.
+                  Your order will be saved in &quot;Saved &amp; Standing Orders&quot; on the side panel.
                 </p>
 
               </form>

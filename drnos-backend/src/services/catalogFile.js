@@ -3,12 +3,14 @@
 // the file is simply re-read when it changes.
 //
 // The CSV has NO header row; columns are read by position:
-//   0 SKU, 2 title, 8 price ("PI" or blank = price inquiry, no price yet)
+//   0 SKU, 1 issue number, 2 title, 8 price ("PI" or blank = price inquiry, no price yet)
+// Each entry also gets "series" (see services/series.js): which series and issue it is, or null.
 // Rows without a SKU or title are ignored, and if a SKU appears twice the last row wins.
 // These are the same rules the front end's /api/catalog route uses.
 const fs = require('fs');
 const path = require('path');
 const { parse } = require('csv-parse/sync');
+const { parseSeries } = require('./series');
 
 const DATA_DIR = path.resolve(__dirname, '../../data');
 
@@ -28,7 +30,7 @@ function cleanPrice(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-/** @returns {Map<string, { sku: string, title: string, price: number | null }>} */
+/** @returns {Map<string, { sku: string, title: string, price: number | null, series: ReturnType<typeof parseSeries> }>} */
 function getCatalog() {
   const file = findCsv();
   const { mtimeMs } = fs.statSync(file);
@@ -46,7 +48,8 @@ function getCatalog() {
     const sku = String(row[0] ?? '').trim();
     const title = String(row[2] ?? '').trim();
     if (!sku || !title) continue;
-    items.set(sku, { sku, title, price: cleanPrice(row[8]) });
+    const issue = String(row[1] ?? '').trim();
+    items.set(sku, { sku, title, price: cleanPrice(row[8]), series: parseSeries(title, issue) });
   }
   cache = { file, mtimeMs, items };
   return items;

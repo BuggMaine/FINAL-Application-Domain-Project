@@ -374,7 +374,7 @@ const handleLogout = (e: React.MouseEvent) => {
           </button>
         </div>
 
-        <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for "{query}"</h1>
+        <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for &quot;{query}&quot;</h1>
         <p className="text-xs text-slate-800">Found {filteredProducts.length} items</p>
 
         {/* Filter and sort controls */}

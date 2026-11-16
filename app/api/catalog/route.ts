@@ -39,13 +39,13 @@ export async function GET() {
     // Read the CSV file and parse it
     const filePath = path.join(dirPath, csvFile);
     const csvText = fs.readFileSync(filePath, 'utf8');
-    const parsed = Papa.parse(csvText, {
+    const parsed = Papa.parse<string[]>(csvText, {
       header: false,
       skipEmptyLines: true,
     });
 
     // Map the parsed data to a structured format
-    const products = parsed.data.map((row: any, index: number) => {
+    const products = parsed.data.map((row: string[], index: number) => {
       const rawPrice = row[8];
       const parsedPrice = rawPrice && rawPrice !== 'PI' ? parseFloat(rawPrice) : 0.00;
       const rawImgTag = row[9] || '';
@@ -70,10 +70,10 @@ export async function GET() {
     return NextResponse.json(products);
   } 
   // Catch any errors that occur during the process and return a 500 error response
-  catch (error: any) {
+  catch (error) {
     console.error('API Route Error:', error);
     return NextResponse.json(
-      { error: error?.message || 'Server failed to process CSV' },
+      { error: error instanceof Error ? error.message : 'Server failed to process CSV' },
       { status: 500 }
     );
   }

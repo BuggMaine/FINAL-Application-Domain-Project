@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The back end is a separate CommonJS Node project (require(), no TypeScript): not linted by the
+    // Next.js/TypeScript rules. Check it with its own tests (cd drnos-backend; npm run test:smoke).
+    "drnos-backend/**",
   ]),
 ]);
 

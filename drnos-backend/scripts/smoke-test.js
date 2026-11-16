@@ -1,6 +1,7 @@
 // End-to-end check of POST /api/orders against a RUNNING server (npm run dev in another terminal).
-// It places real test orders, so with SMTP_HOST set it emails STORE_EMAIL. Use the development
-// setup (empty SMTP_HOST) when you run it. Nothing is saved anywhere.
+// It places test orders and cancellations, so it refuses to run when /api/health says email is "real"
+// (SMTP_HOST set), unless you add --real (that would email the shop). Use the development setup
+// (empty SMTP_HOST). Nothing is saved anywhere.
 require('dotenv').config({ quiet: true });
 const { getCatalog } = require('../src/services/catalogFile');
 
@@ -13,8 +14,8 @@ function check(ok, label) {
   ok ? passed++ : failed++;
 }
 
-async function post(body) {
-  const res = await fetch(`${BASE}/api/orders`, {
+async function post(body, route = '/api/orders') {
+  const res = await fetch(`${BASE}${route}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -30,7 +31,13 @@ async function post(body) {
 
   console.log('1. Health');
   const health = await fetch(`${BASE}/api/health`).then((r) => r.json());
+  // This script places orders and cancellations. Against real email that would mail the shop.
+  if (health.email === 'real' && !process.argv.includes('--real')) {
+    console.log('Smoke test needs test email mode (SMTP_HOST empty) so it does not send real emails.');
+    process.exit(1);
+  }
   check(health.status === 'ok', 'GET /api/health');
+  check(health.email === 'test' || health.email === 'real', `health reports email mode (${health.email})`);
 
   console.log('2. Validation');
   let r = await post({ email: 'not-an-email', items: [{ id: priced.sku, quantity: 1 }] });
@@ -73,6 +80,72 @@ async function post(body) {
   check(o.total === Math.round(priced.price * 300) / 100, `total counts priced items only (${o.total})`);
   check(typeof o.receipt_sent === 'boolean', `receipt_sent reported (${o.receipt_sent})`);
   check(!JSON.stringify(o).includes('smoke-test@example.com'), 'response does not echo the email back');
+  check(Array.isArray(o.standing_orders) && o.standing_orders.length === 0, 'normal order returns standing_orders: []');
+
+  // ---- Standing orders ("also order every next issue of this series") ----
+  console.log('4. Standing orders');
+  const issue = catalog.find((c) => c.series && !c.series.isFinal && c.price !== null);
+  const sameSeries = catalog.find((c) => c.sku !== issue.sku && c.series && c.series.seriesKey === issue.series.seriesKey && c.series.issue === issue.series.issue);
+  const trade = catalog.find((c) => !c.series && /\b(TP|HC)\b/.test(c.title));
+  const final = catalog.find((c) => c.series && c.series.isFinal);
+
+  r = await post({ email, items: [{ id: issue.sku, quantity: 1, standingOrder: 'yes' }] });
+  check(r.status === 400 && /true or false/.test(r.json.error), 'standingOrder that is not a boolean rejected');
+  r = await post({ email, items: [{ id: trade.sku, quantity: 1, standingOrder: true }] });
+  check(r.status === 400 && /not part of a numbered series/.test(r.json.error), `standing order on a trade rejected ("${r.json && r.json.error}")`);
+  r = await post({ email, items: [{ id: final.sku, quantity: 1, standingOrder: true }] });
+  check(r.status === 400 && /last issue/.test(r.json.error), `standing order on a final issue rejected ("${r.json && r.json.error}")`);
+
+  const lines = [
+    { id: priced.sku, quantity: 1 }, // a normal item in the same order
+    { id: issue.sku, quantity: 1, standingOrder: true, seriesTitle: 'FAKE', startsWithIssue: 999 }, // browser series data ignored
+  ];
+  if (sameSeries) lines.push({ id: sameSeries.sku, quantity: 1, standingOrder: true }); // another cover: merged
+  r = await post({ email, name: 'Smoke Tester', items: lines });
+  check(r.status === 201, 'order with a standing order accepted (201)');
+  const so = (r.json && r.json.standing_orders) || [];
+  check(so.length === 1, `one standing order per series${sameSeries ? ' (two covers merged)' : ''}`);
+  check(
+    so[0] && so[0].series_key === issue.series.seriesKey && so[0].series_title === issue.series.seriesTitle,
+    `series comes from the catalog (${so[0] && so[0].series_title})`
+  );
+  check(so[0] && so[0].starts_with_issue === issue.series.nextIssue, `starts with the next issue (#${so[0] && so[0].starts_with_issue})`);
+  check(r.json && r.json.items.length === lines.length, 'the comics with a standing order are still ordered now');
+
+  // ---- Cancelling standing orders (emails only, nothing stored) ----
+  console.log('5. Cancel standing orders');
+  const CANCEL = '/api/standing-orders/cancel';
+  const one = { seriesKey: 'VOID RIVALS', seriesTitle: 'VOID RIVALS' };
+  r = await post({ series: [one] }, CANCEL);
+  check(r.status === 400 && /email/i.test(r.json.error), 'missing email rejected');
+  r = await post({ email, series: [] }, CANCEL);
+  check(r.status === 400, 'empty list rejected');
+  r = await post({ email, series: Array.from({ length: 21 }, (_, i) => ({ seriesKey: `S${i}`, seriesTitle: `S${i}` })) }, CANCEL);
+  check(r.status === 400 && /20/.test(r.json.error), 'more than 20 rejected');
+  r = await post({ email, series: [{ seriesKey: 42, seriesTitle: 'X' }] }, CANCEL);
+  check(r.status === 400, 'non-string seriesKey rejected');
+  r = await post({ email, series: [{ seriesKey: 'X'.repeat(121), seriesTitle: 'X' }] }, CANCEL);
+  check(r.status === 400, 'series key over 120 characters rejected');
+
+  r = await post(
+    {
+      email: '  Smoke-Test@Example.com ',
+      name: 'Smoke Tester',
+      series: [
+        one,
+        { seriesKey: 'void  rivals', seriesTitle: 'Void Rivals' }, // same series: merged
+        { seriesKey: 'SIGHT', seriesTitle: 'SIGHT\r\nINJECTED LINE' }, // line breaks removed
+      ],
+    },
+    CANCEL
+  );
+  check(r.status === 201, 'cancellation accepted (201)');
+  const c = r.json || {};
+  check(/^DN-C-\d{6}-[A-Z2-9]{4}$/.test(c.reference || ''), `reference looks right (${c.reference})`);
+  check(typeof c.receipt_sent === 'boolean', `receipt_sent reported (${c.receipt_sent})`);
+  check(Array.isArray(c.cancelled) && c.cancelled.length === 2, 'duplicate series merged (2 cancelled)');
+  check(c.cancelled && c.cancelled[1] && c.cancelled[1].series_title === 'SIGHT INJECTED LINE', 'line breaks removed from the title');
+  check(!JSON.stringify(c).includes('smoke-test@example.com'), 'response does not echo the email back');
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

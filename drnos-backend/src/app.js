@@ -4,6 +4,8 @@ require('dotenv').config({ quiet: true });
 const express = require('express');
 const cors = require('cors');
 const ordersRoutes = require('./routes/orders');
+const standingOrdersRoutes = require('./routes/standingOrders');
+const { isRealEmail } = require('./services/emailService');
 
 const app = express();
 app.disable('x-powered-by'); // do not advertise which framework the server uses
@@ -14,10 +16,11 @@ app.use(express.json({ limit: '50kb' })); // an order is tiny
 
 // ---- Routes ----
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok' });
+  res.json({ status: 'ok', email: isRealEmail() ? 'real' : 'test' }); // no addresses
 });
 
 app.use('/api/orders', ordersRoutes);
+app.use('/api/standing-orders', standingOrdersRoutes); // POST /api/standing-orders/cancel
 
 // Unknown routes
 app.use((req, res) => {

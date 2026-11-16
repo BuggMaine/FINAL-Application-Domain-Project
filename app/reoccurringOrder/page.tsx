@@ -1,9 +1,195 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { cancelStandingOrders, CancelReceipt } from '@/app/lib/api';
+import { parseSeries, isStandardCover } from '@/app/lib/series';
+
+// "My Standing Orders": the standing orders kept in THIS browser (localStorage, no email or name).
+// The shop's email is the real record; this list is a reminder and the way to ask for a cancellation.
+function StandingOrdersSection() {
+  const { ready, standingOrders, removeStandingOrders, addToCart } = useApp();
+  const [catalog, setCatalog] = useState<Product[] | null>(null); // null = still loading
+  const [selected, setSelected] = useState<string[]>([]); // series keys ticked for cancelling
+  const [email, setEmail] = useState(''); // kept in this component only, never stored
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<CancelReceipt | null>(null);
+  const [added, setAdded] = useState<string[]>([]); // product ids added to the cart from here
+
+  // This month's catalog, to show "#N is in this month's catalog".
+  useEffect(() => {
+    let alive = true;
+    getCatalogFromCSV().then((items) => {
+      if (alive) setCatalog(items);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Pre-fill the email typed on the landing page (sessionStorage, same as the cart). Not saved anywhere.
+  useEffect(() => {
+    const savedEmail = sessionStorage.getItem('userEmail');
+    // Browser storage only exists after hydration, so the pre-fill has to happen in an effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (savedEmail) setEmail(savedEmail);
+  }, []);
+
+  // For each standing order: the lowest issue >= nextIssue in the catalog, standard cover preferred.
+  const inCatalog = useMemo(() => {
+    const best = new Map<string, { product: Product; issue: number; standard: boolean }>();
+    if (!catalog) return best;
+    const wanted = new Map(standingOrders.map((o) => [o.seriesKey, o.nextIssue]));
+    for (const product of catalog) {
+      const s = parseSeries(product.title);
+      if (!s) continue;
+      const next = wanted.get(s.seriesKey);
+      if (next === undefined || s.issue < next) continue;
+      const standard = isStandardCover(product.title);
+      const current = best.get(s.seriesKey);
+      if (!current || s.issue < current.issue || (s.issue === current.issue && standard && !current.standard)) {
+        best.set(s.seriesKey, { product, issue: s.issue, standard });
+      }
+    }
+    return best;
+  }, [catalog, standingOrders]);
+
+  const toggle = (seriesKey: string, on: boolean) =>
+    setSelected((prev) => (on ? [...prev, seriesKey] : prev.filter((k) => k !== seriesKey)));
+
+  const cancel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setDone(null);
+    const chosen = standingOrders.filter((o) => selected.includes(o.seriesKey));
+    if (chosen.length === 0) {
+      setError('Tick at least one standing order to cancel.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const receipt = await cancelStandingOrders(
+        email.trim(),
+        name.trim(),
+        chosen.map((o) => ({ seriesKey: o.seriesKey, seriesTitle: o.seriesTitle }))
+      );
+      // Remove only what the server confirmed it emailed to the shop.
+      removeStandingOrders(receipt.cancelled.map((c) => c.series_key));
+      setSelected([]);
+      setDone(receipt);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.'); // nothing removed
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 text-left">
+      <h3 className="text-lg text-center font-bold text-[#1b2a4a]">My Standing Orders</h3>
+
+      {done && (
+        <div className="bg-white border-2 border-emerald-500 rounded-2xl p-4 shadow-sm space-y-1" role="status">
+          <p className="text-emerald-700 font-bold text-sm">Cancellation sent</p>
+          <p className="text-xs text-[#1b2a4a]">
+            Reference: <span className="font-mono font-bold">{done.reference}</span>
+          </p>
+          <p className="text-xs text-[#1b2a4a] break-words">
+            Cancelled: {done.cancelled.map((c) => c.series_title).join(', ')}
+          </p>
+          <p className="text-xs text-slate-500">
+            {done.receipt_sent
+              ? 'We emailed the shop and sent you a copy.'
+              : 'We emailed the shop, but we could not email your copy. Keep the reference above.'}
+          </p>
+        </div>
+      )}
+
+      {!ready ? null : standingOrders.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+          <p className="text-slate-500 text-sm">No standing orders yet. Tick &apos;Also order every next issue&apos; in your cart.</p>
+        </div>
+      ) : (
+        <>
+          <div className="space-y-2">
+            {standingOrders.map((o) => {
+              const match = inCatalog.get(o.seriesKey);
+              const isAdded = match ? added.includes(match.product.id) : false;
+              return (
+                <div key={o.seriesKey} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2 box-border">
+                  <label className="flex items-start gap-2 cursor-pointer min-h-11">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(o.seriesKey)}
+                      onChange={(e) => toggle(o.seriesKey, e.target.checked)}
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-red-600 cursor-pointer"
+                      aria-label={`Select ${o.seriesTitle} to cancel`}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-[#1b2a4a] text-sm font-semibold break-words">{o.seriesTitle}</span>
+                      <span className="block text-xs text-slate-500">Next issue: #{o.nextIssue}</span>
+                    </span>
+                  </label>
+
+                  {match && (
+                    <div className="border-t border-slate-100 pt-2 space-y-1">
+                      <p className="text-xs font-semibold text-emerald-700">#{match.issue} is in this month&apos;s catalog</p>
+                      <button
+                        type="button"
+                        disabled={isAdded}
+                        onClick={() => {
+                          const p = match.product;
+                          addToCart({ id: p.id, title: p.title, price: p.price, coverImage: p.coverImage });
+                          setAdded((prev) => [...prev, p.id]);
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-500 disabled:bg-slate-400 text-white text-xs font-bold py-2 px-4 rounded-xl transition shadow-sm"
+                      >
+                        {isAdded ? 'Added to cart' : 'Add to cart'}
+                      </button>
+                      <p className="text-[11px] text-slate-500">
+                        Just a reminder: the shop already has your standing order and will set this issue aside. Add it
+                        only if you want it in this order.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <form onSubmit={cancel} className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
+            <p className="text-sm font-bold text-[#1b2a4a]">Cancel standing orders</p>
+            <p className="text-xs text-slate-500">
+              Tick the ones to cancel above. We email the shop and send you a copy. Your email is not saved.
+            </p>
+            <div className="space-y-1">
+              <label htmlFor="cancel-email" className="block text-xs font-semibold text-[#1b2a4a]">Your email (required)</label>
+              <input id="cancel-email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)}
+                className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]" placeholder="name@email.com" />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="cancel-name" className="block text-xs font-semibold text-[#1b2a4a]">Your name</label>
+              <input id="cancel-name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)}
+                className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]" />
+            </div>
+            {error && <p className="text-xs text-red-600 font-semibold" role="alert">{error}</p>}
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full bg-red-600 hover:bg-red-500 disabled:bg-slate-400 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm"
+            >
+              {busy ? 'Sending…' : `Cancel standing order(s)${selected.length ? ` (${selected.length})` : ''}`}
+            </button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
 
 export default function MenuPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
@@ -209,8 +395,12 @@ const handleLogout = (e: React.MouseEvent) => {
         </div>
 
             <h2 className="text-2xl text-center font-bold text-[#1b2a4a] tracking-tight">
-              Saved Orders
+              Saved &amp; Standing Orders
             </h2>
+
+        <StandingOrdersSection />
+
+        <h3 className="text-lg text-center font-bold text-[#1b2a4a] pt-2">Saved Carts</h3>
 
         {/* Render saved orders or an empty state */}
         {reoccurringOrders.length > 0 ? (

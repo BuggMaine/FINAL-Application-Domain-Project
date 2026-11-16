@@ -136,16 +136,16 @@ const handleLogout = (e: React.MouseEvent) => {
 
           <div className="space-y-2 pt-2">
 
-            {/*Sidebar button for "Saved Orders" names do not match currently*/}
+            {/*Sidebar button for "Saved & Standing Orders" (route is /reoccurringOrder)*/}
             <button
               onClick={() => {
                 router.push('/reoccurringOrder');
                 setIsSidebarOpen(false);
-                console.log('Saved Orders clicked');
+                console.log('Saved & Standing Orders clicked');
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Saved Orders
+              Saved &amp; Standing Orders
             </button>
 
             <button
