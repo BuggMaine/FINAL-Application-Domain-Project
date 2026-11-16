@@ -12,70 +12,7 @@ const MAX_BODY_BYTES = 51200; // 50 KB: an order is tiny
 const MAX_LINES = 100;
 const MAX_QTY = 99;
 
-function dn_reply($status, $data)
-{
-    http_response_code($status);
-    echo json_encode($data);
-    exit;
-}
-
-function dn_fail($status, $message)
-{
-    dn_reply($status, array('error' => $message));
-}
-
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store');
-if ($config['ALLOWED_ORIGIN'] !== '') {
-    header('Access-Control-Allow-Origin: ' . $config['ALLOWED_ORIGIN']);
-    header('Access-Control-Allow-Methods: POST, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type');
-}
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Allow: POST');
-    dn_fail(405, 'Use POST');
-}
-if (strpos($config['STORE_EMAIL'], 'PUT-A-TEST-EMAIL-HERE') !== false || !filter_var($config['STORE_EMAIL'], FILTER_VALIDATE_EMAIL)) {
-    error_log('Dr No orders: STORE_EMAIL is not set in config.php');
-    dn_fail(500, 'Ordering is not set up yet.');
-}
-
-// ---------- Spam protection (no customer details are kept) ----------
-function dn_rate_limited($max, $window)
-{
-    if ($max <= 0) {
-        return false;
-    }
-    $key = hash('sha256', (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '') . '|' . __DIR__);
-    $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'drnos_rl_' . substr($key, 0, 32) . '.txt';
-    $now = time();
-    $fh = @fopen($file, 'c+');
-    if (!$fh) {
-        return false; // cannot check, so do not block customers
-    }
-    flock($fh, LOCK_EX);
-    $times = array_filter(array_map('intval', explode("\n", (string)stream_get_contents($fh))), function ($t) use ($now, $window) {
-        return $t > $now - $window;
-    });
-    $limited = count($times) >= $max;
-    if (!$limited) {
-        $times[] = $now;
-    }
-    ftruncate($fh, 0);
-    rewind($fh);
-    fwrite($fh, implode("\n", $times));
-    flock($fh, LOCK_UN);
-    fclose($fh);
-    return $limited;
-}
-
-if (dn_rate_limited((int)$config['RATE_LIMIT_MAX'], (int)$config['RATE_LIMIT_WINDOW'])) {
-    dn_fail(429, 'Too many orders from this connection. Please wait a few minutes and try again.');
-}
+dn_begin_post($config, 'Too many orders from this connection. Please wait a few minutes and try again.');
 
 // ---------- Read and check the request ----------
 $raw = file_get_contents('php://input', false, null, 0, MAX_BODY_BYTES + 1);
@@ -179,14 +116,6 @@ $when = date('F j, Y g:i A');
 $shop = $config['SHOP_NAME'];
 
 // ---------- Build the emails ----------
-function dn_h($text)
-{
-    return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
-}
-function dn_money($amount)
-{
-    return '$' . number_format($amount, 2);
-}
 function dn_price_text($item)
 {
     return $item['unit_price'] === null ? 'Price to be confirmed' : dn_money($item['unit_price']) . ' each';
@@ -241,27 +170,6 @@ $custHtml = '<div style="font-family:Arial,sans-serif;font-size:14px"><p>' . dn_
 $custSubject = "Your $shop order $reference";
 
 // ---------- Send ----------
-/** Sends a text + HTML email with mail(). Every header value here is fixed or already checked (no line breaks). */
-function dn_send($to, $subject, $text, $html, $from, $replyTo, $envelopeFrom)
-{
-    $boundary = 'dn_' . bin2hex(random_bytes(12));
-    $headers = array(
-        'From: ' . $from,
-        'MIME-Version: 1.0',
-        'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
-    );
-    if ($replyTo !== '') {
-        $headers[] = 'Reply-To: ' . $replyTo;
-    }
-    $message = '--' . $boundary . "\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text))
-        . '--' . $boundary . "\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html))
-        . '--' . $boundary . "--\r\n";
-    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-    $params = $envelopeFrom !== '' ? '-f' . escapeshellarg($envelopeFrom) : '';
-    return $params !== '' ? @mail($to, $encodedSubject, $message, implode("\r\n", $headers), $params)
-                          : @mail($to, $encodedSubject, $message, implode("\r\n", $headers));
-}
-
 // 1. The shop. If this fails the order would be lost, so tell the customer to retry.
 if (!dn_send($config['STORE_EMAIL'], $shopSubject, $shopText, $shopHtml, $config['MAIL_FROM'], $email, $config['ENVELOPE_FROM'])) {
     error_log("Dr No order $reference: could not email the shop");

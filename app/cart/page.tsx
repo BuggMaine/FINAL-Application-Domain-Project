@@ -8,10 +8,11 @@ import { useRouter } from 'next/navigation';
 import { useApp, isPI } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
 import { withBase } from '@/app/lib/paths';
+import { getCatalogName } from '@/app/data/catalog';
 
 export default function CartPage() {
   const router = useRouter(); // Router for navigation
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring } = useApp(); // App context for cart state and actions
+  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring, addSentOrder } = useApp(); // App context for cart state and actions
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
   const [searchQuery, setSearchQuery] = useState(''); // Search query state
   // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
@@ -28,6 +29,14 @@ export default function CartPage() {
     setBusy(true);
     try {
       const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => ({ id: l.id, quantity: l.quantity })));
+      addSentOrder({
+        reference: receipt.reference,
+        placedAt: new Date().toISOString(),
+        catalog: await getCatalogName(),
+        email: email.trim(),
+        name: name.trim(),
+        items: receipt.items.map((i) => ({ id: i.id, title: i.title, quantity: i.quantity, unit_price: i.unit_price })),
+      });
       clearCart();
       setEmail('');
       setDone(receipt);

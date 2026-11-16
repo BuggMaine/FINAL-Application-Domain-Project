@@ -7,13 +7,76 @@ import { useRouter } from 'next/navigation';
 import { useApp, isPI } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
+import { requestItemRemoval } from '@/app/lib/api';
+import type { SentOrder, SentOrderItem } from '@/app/context/AppContext';
+
+// "Sent Orders": copies of orders sent from this browser. The customer can ask the shop to remove an item;
+// that emails the shop (and the customer). Nothing is stored on the server.
+function SentOrdersSection({ orders, onRequested }: { orders: SentOrder[]; onRequested: (reference: string, ids: string[]) => void }) {
+  const [busyKey, setBusyKey] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const remove = async (order: SentOrder, item: SentOrderItem) => {
+    if (!window.confirm(`Ask the shop to remove "${item.title}" from order ${order.reference}?`)) return;
+    setBusyKey(order.reference + item.id); setError(''); setMessage('');
+    try {
+      const receipt = await requestItemRemoval(order.email, order.name, order.reference, order.catalog, [
+        { id: item.id, title: item.title, quantity: item.quantity },
+      ]);
+      onRequested(order.reference, [item.id]);
+      setMessage(`Request ${receipt.reference} sent to the shop.${receipt.receipt_sent ? ' We emailed you a copy.' : ''} The shop will confirm by email.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send your request. Try again.');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  return (
+    <section className="space-y-3 pt-4">
+      <h3 className="text-lg text-center font-bold text-[#1b2a4a]">Sent Orders</h3>
+      {message && <p role="status" className="text-sm font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 rounded-md p-2">{message}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>}
+      {orders.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+          <p className="text-slate-500 text-sm">No sent orders in this browser yet.</p>
+          <p className="text-slate-400 text-xs mt-1">After you complete an order, a copy shows here so you can ask the shop to remove an item.</p>
+        </div>
+      ) : (
+        orders.map((order) => (
+          <div key={order.reference} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2 text-left">
+            <p className="text-[#1b2a4a] text-sm font-bold">Order {order.reference}</p>
+            <p className="text-slate-500 text-xs">{new Date(order.placedAt).toLocaleDateString()}</p>
+            {order.items.map((item) => (
+              <div key={item.id} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                <div className="min-w-0">
+                  <p className="text-[#1b2a4a] text-sm font-semibold break-words">{item.title}</p>
+                  <p className="text-slate-600 text-xs">Qty: {item.quantity} · {item.unit_price === null || !(item.unit_price > 0) ? 'Price to be confirmed' : `$${item.unit_price.toFixed(2)} each`}</p>
+                </div>
+                {item.removalRequested ? (
+                  <span className="text-xs font-semibold text-slate-500 shrink-0">Removal requested</span>
+                ) : (
+                  <button type="button" disabled={busyKey !== ''} onClick={() => remove(order, item)}
+                    className="text-xs text-red-600 font-semibold underline shrink-0 disabled:opacity-50">
+                    {busyKey === order.reference + item.id ? 'Sending...' : 'Remove'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
 
 export default function MenuPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders,addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
+  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders,addToCart, resetCart, itemCount, totalQty, piQty, total, sentOrders, markRemovalRequested } = useApp(); // Cart context state and actions
 
   //Logout event handler. Clears session data and redirects to the login page.
 const handleLogout = (e: React.MouseEvent) => {
@@ -204,6 +267,7 @@ const handleLogout = (e: React.MouseEvent) => {
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: {itemCount}</span>
         <span>Qty: {totalQty}</span>
+        {piQty > 0 && <span>PI: {piQty}</span>}
         <span>Total: ${total.toFixed(2)}</span>
       </div>
 
@@ -265,6 +329,7 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
         )}
+        <SentOrdersSection orders={sentOrders} onRequested={markRemovalRequested} />
       </main>
     </div>
   );

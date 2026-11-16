@@ -19,6 +19,24 @@ export type SavedItem = Product & { quantity?: number };
 // PI = price inquiry: the catalog has no price (stored as 0), the shop confirms it later.
 export const isPI = (price: number | null | undefined) => !(Number(price) > 0);
 
+// A copy of an order that was sent, kept only in this browser so the customer can ask for an item to be removed.
+export interface SentOrderItem {
+  id: string;
+  title: string;
+  quantity: number;
+  unit_price: number | null;
+  removalRequested?: boolean;
+}
+export interface SentOrder {
+  reference: string;
+  placedAt: string; // ISO date
+  catalog: string;
+  email: string;
+  name: string;
+  items: SentOrderItem[];
+}
+const MAX_SENT_ORDERS = 20; // oldest are dropped
+
 type CartItemInfo = Omit<CartLine, 'quantity'>;
 
 interface AppState {
@@ -37,6 +55,9 @@ interface AppState {
   saveCartAsReoccurring: () => void;
   removeReoccurringOrder: (id: string) => void;
   clearReoccurringOrders: () => void;
+  sentOrders: SentOrder[];
+  addSentOrder: (order: SentOrder) => void;
+  markRemovalRequested: (reference: string, itemIds: string[]) => void;
 }
 
 export const CART_KEY = 'drnos_cart';
@@ -48,6 +69,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [reoccurringOrders, setReoccurringOrders] = useState<SavedItem[]>([]);
+  const [sentOrders, setSentOrders] = useState<SentOrder[]>([]);
 
   // Function to load recurring orders based on active session email
   const loadUserOrders = () => {
@@ -59,8 +81,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         setReoccurringOrders([]);
       }
+      try {
+        const sent = localStorage.getItem(`sentOrders_${activeEmail}`);
+        setSentOrders(sent ? JSON.parse(sent) : []);
+      } catch {
+        setSentOrders([]);
+      }
     } else {
       setReoccurringOrders([]);
+      setSentOrders([]);
     }
   };
 
@@ -172,6 +201,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const saveSent = (email: string | null, orders: SentOrder[]) => {
+    if (!email) return;
+    try { localStorage.setItem(`sentOrders_${email}`, JSON.stringify(orders)); } catch { /* ignore */ }
+  };
+
+  const addSentOrder = useCallback((order: SentOrder) => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    setSentOrders((prev) => {
+      const updated = [order, ...prev.filter((o) => o.reference !== order.reference)].slice(0, MAX_SENT_ORDERS);
+      saveSent(activeEmail, updated);
+      return updated;
+    });
+  }, []);
+
+  const markRemovalRequested = useCallback((reference: string, itemIds: string[]) => {
+    const activeEmail = sessionStorage.getItem('userEmail');
+    setSentOrders((prev) => {
+      const updated = prev.map((o) =>
+        o.reference === reference
+          ? { ...o, items: o.items.map((i) => (itemIds.includes(i.id) ? { ...i, removalRequested: true } : i)) }
+          : o
+      );
+      saveSent(activeEmail, updated);
+      return updated;
+    });
+  }, []);
+
   const value = useMemo<AppState>(
     () => ({
       ready,
@@ -189,6 +245,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveCartAsReoccurring,
       removeReoccurringOrder,
       clearReoccurringOrders,
+      sentOrders,
+      addSentOrder,
+      markRemovalRequested,
     }),
     [
       ready,
@@ -202,6 +261,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveCartAsReoccurring,
       removeReoccurringOrder,
       clearReoccurringOrders,
+      sentOrders,
+      addSentOrder,
+      markRemovalRequested,
     ]
   );
 

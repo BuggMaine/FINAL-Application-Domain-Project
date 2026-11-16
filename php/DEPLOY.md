@@ -7,13 +7,13 @@ The website is plain files, and orders are sent by a small PHP script. Nothing a
 OrderApp/
   index.html, cart/, mainMenu/, search/, product/, reoccurringOrder/, _next/ ...   <- everything inside the "out" folder
   KSU_Nov26.csv, (more catalogs: KSU_Dec26.csv ...)                                  <- the catalog CSVs
-  orders.php, catalogs.php, lib.php, config.php                                      <- the php folder of this project
+  orders.php, order-change.php, catalogs.php, lib.php, config.php                                      <- the php folder of this project
 ```
 
 ## Steps
 1. On your computer, in the project folder: `npm install`, then `npm run build`. This creates a folder called `out`.
 2. Upload everything **inside** `out` into the `OrderApp` folder on the server.
-3. Upload the four files in the `php` folder (`orders.php`, `catalogs.php`, `lib.php`, `config.php`) into the same `OrderApp` folder.
+3. Upload the five files in the `php` folder (`orders.php`, `order-change.php`, `catalogs.php`, `lib.php`, `config.php`) into the same `OrderApp` folder.
 4. Upload the catalog CSV(s) into the same folder. (The one in `out` is already there if it is in `public/`.)
 5. Open `config.php` on the server and set `STORE_EMAIL`. Use a test address while testing, then `manager@drnos.com`.
    Set `MAIL_FROM` to an address on drnos.com (for example `Dr No Comics <orders@drnos.com>`). `orders.php` refuses to run until `STORE_EMAIL` is changed.

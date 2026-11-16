@@ -14,6 +14,16 @@ export interface OrderReceipt {
   total: number; // priced items only
 }
 
+// Where item-removal requests are sent (order-change.php sits next to orders.php).
+export const CHANGE_URL = process.env.NEXT_PUBLIC_CHANGE_URL || `${PHP_URL}/order-change.php`;
+
+export interface RemovalReceipt {
+  reference: string; // e.g. DN-R-261116-7QK2, printed in both emails
+  order_reference: string;
+  receipt_sent: boolean;
+  items: { id: string; title: string; quantity: number }[];
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -41,6 +51,29 @@ export async function submitOrder(
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(body?.error || `Request failed (${res.status})`, res.status);
   return body as OrderReceipt;
+}
+
+// Asks the shop to remove items from an order that was already sent. The server only emails; it saves nothing.
+export async function requestItemRemoval(
+  email: string,
+  name: string,
+  reference: string,
+  catalog: string,
+  items: { id: string; title: string; quantity: number }[]
+): Promise<RemovalReceipt> {
+  let res: Response;
+  try {
+    res = await fetch(CHANGE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, name, reference, catalog, items }),
+    });
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your connection and try again.', 0);
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(body?.error || `Request failed (${res.status})`, res.status);
+  return body as RemovalReceipt;
 }
 
 export function formatPrice(price: number | null | undefined): string {
