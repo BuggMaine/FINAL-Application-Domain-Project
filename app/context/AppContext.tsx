@@ -23,6 +23,9 @@ export type SavedItem = Product & { quantity?: number };
 // PI = price inquiry: the catalog has no price (stored as 0), the shop confirms it later.
 export const isPI = (price: number | null | undefined) => !(Number(price) > 0);
 
+// Price of a whole line: unit price x quantity, worked out in cents so there are no rounding surprises.
+export const lineTotal = (price: number, quantity: number) => (Math.round(price * 100) * quantity) / 100;
+
 // A copy of an order that was sent, kept only in this browser so the customer can ask for an item to be removed.
 export interface SentOrderItem {
   id: string;

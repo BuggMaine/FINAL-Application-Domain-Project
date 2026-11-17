@@ -192,7 +192,12 @@ function dn_recurring_html($recurring)
 }
 function dn_price_text($item)
 {
-    return $item['unit_price'] === null ? 'Price to be confirmed' : dn_money($item['unit_price']) . ' each';
+    if ($item['unit_price'] === null) {
+        return 'Price to be confirmed';
+    }
+    // The whole line (quantity x price), with the single price in brackets when there is more than one.
+    $line = dn_money(round($item['unit_price'] * 100) * $item['quantity'] / 100);
+    return $item['quantity'] > 1 ? $line . ' (' . dn_money($item['unit_price']) . ' each)' : $line;
 }
 function dn_items_table($items, $showCatalog = false)
 {

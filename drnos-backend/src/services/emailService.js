@@ -64,7 +64,13 @@ function escapeHtml(text) {
 }
 
 const money = (amount) => `$${amount.toFixed(2)}`;
-const priceText = (item) => (item.unit_price === null ? 'Price to be confirmed' : `${money(item.unit_price)} each`);
+// The whole line (quantity x price), with the single price in brackets when there is more than one.
+const priceText = (item) =>
+  item.unit_price === null
+    ? 'Price to be confirmed'
+    : item.quantity > 1
+      ? `${money((Math.round(item.unit_price * 100) * item.quantity) / 100)} (${money(item.unit_price)} each)`
+      : money(item.unit_price);
 
 const UNPRICED_NOTE =
   'Some items do not have a price yet ("Price to be confirmed"). They are not included in the total above.';

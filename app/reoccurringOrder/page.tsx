@@ -4,7 +4,7 @@ import CatalogLinks from '@/app/components/CatalogLinks';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp, isPI } from '@/app/context/AppContext';
+import { useApp, isPI, lineTotal } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
 import { requestItemRemoval, stopRecurringSeries } from '@/app/lib/api';
@@ -146,7 +146,9 @@ function SentOrdersSection({ orders, onRequested }: { orders: SentOrder[]; onReq
               <div key={item.id} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
                 <div className="min-w-0">
                   <p className="text-[#1b2a4a] text-sm font-semibold break-words">{item.title}</p>
-                  <p className="text-slate-600 text-xs">Qty: {item.quantity} · {item.unit_price === null || !(item.unit_price > 0) ? 'Price to be confirmed' : `$${item.unit_price.toFixed(2)} each`}</p>
+                  <p className="text-slate-600 text-xs">
+                    Qty: {item.quantity} · {item.unit_price === null || !(item.unit_price > 0) ? 'Price to be confirmed' : `$${lineTotal(item.unit_price, item.quantity).toFixed(2)}${item.quantity > 1 ? ` ($${item.unit_price.toFixed(2)} each)` : ''}`}
+                  </p>
                 </div>
                 {item.removalRequested ? (
                   <span className="text-xs font-semibold text-slate-500 shrink-0">Removal requested</span>
@@ -403,7 +405,8 @@ const handleLogout = (e: React.MouseEvent) => {
                   </button>
                   <p className="text-slate-700 text-xs font-semibold text-center">Qty: {item.quantity ?? 1}</p>
                   <p className="text-emerald-600 font-bold text-sm text-right">
-                    {isPI(item.price) ? 'Price to be confirmed' : `$${item.price.toFixed(2)}`}
+                    {isPI(item.price) ? 'Price to be confirmed' : `$${lineTotal(item.price, item.quantity ?? 1).toFixed(2)}`}
+                    {!isPI(item.price) && (item.quantity ?? 1) > 1 && <span className="block text-slate-500 text-[11px] font-normal">${item.price.toFixed(2)} each</span>}
                   </p>
                   <button
                     onClick={() => removeReoccurringOrder(item.id)} // Remove the saved order

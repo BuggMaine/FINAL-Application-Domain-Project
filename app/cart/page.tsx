@@ -5,7 +5,7 @@ import CatalogLinks from '@/app/components/CatalogLinks';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp, isPI } from '@/app/context/AppContext';
+import { useApp, isPI, lineTotal } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
 import { withBase } from '@/app/lib/paths';
 import { getCatalogName } from '@/app/data/catalog';
@@ -269,7 +269,10 @@ const handleLogout = (e: React.MouseEvent) => {
                 >
                   <p className="text-[#1b2a4a] text-sm break-words">{line.title}</p>
                 </button>
-                <p className="text-emerald-600 text-sm font-bold">{isPI(line.price) ? 'Price to be confirmed' : `$${line.price.toFixed(2)}`}</p>
+                <p className="text-emerald-600 text-sm font-bold">
+                  {isPI(line.price) ? 'Price to be confirmed' : `$${lineTotal(line.price, line.quantity).toFixed(2)}`}
+                  {!isPI(line.price) && line.quantity > 1 && <span className="text-slate-500 text-xs font-normal"> (${line.price.toFixed(2)} each)</span>}
+                </p>
                 <div className="flex items-center gap-2">
                   <button aria-label="Decrease quantity" onClick={() => setQuantity(line.id, line.quantity - 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">−</button>
                   <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>
