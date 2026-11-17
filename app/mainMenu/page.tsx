@@ -1,11 +1,10 @@
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';
-
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
-import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { getCatalogFromCSV, getFeaturedFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
 
 export default function MenuPage() {
@@ -15,17 +14,17 @@ export default function MenuPage() {
   const router = useRouter(); // Next.js router for navigation
   const { addToCart, resetCart, itemCount, totalQty, piQty, total } = useApp(); // Cart context state and actions
 
-  //Randomizer for featured items. Pulls a random 4 comics from csv and displays it to menu. Shuffle button paired with it later to shuffle comics.
-  const handleRandomize = async () => {
+// Shuffle the curated featured pool (or fallback catalog) and display 4 random items
+const handleRandomize = async () => {
+  try {
     const fullCatalog = await getCatalogFromCSV();
-    if (fullCatalog.length > 0) {
-      const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
-      const selected = shuffled.slice(0, 4);
-      setFeaturedItems(selected);
-      sessionStorage.setItem('featuredItems', JSON.stringify(selected));
-    }
-  };
-
+    const featured = await getFeaturedFromCSV(fullCatalog);
+    setFeaturedItems(featured);
+    sessionStorage.setItem('featuredItems', JSON.stringify(featured));
+  } catch (err) {
+    console.error('Error shuffling featured items:', err);
+  }
+};
   // Load the 4 random CSV items saved during sign-in
   useEffect(() => {
     async function loadFeatured() {

@@ -86,8 +86,8 @@ function dn_list_catalogs($dir)
     }
     foreach ($files as $file) {
         $name = basename($file, '.csv');
-        if (strtolower($name) === 'catalog-links') {
-            continue; // the list of catalog web links (catalog-links.csv) is not a product catalog
+        if (strtolower($name) === 'catalog-links' || strtolower($name) === 'featured') {
+            continue; // special non-catalog CSVs (web links and featured items)
         }
         if (!preg_match('/^[A-Za-z0-9_\-]{1,60}$/', $name)) {
             continue; // only plain names can be requested by the website
@@ -227,4 +227,3 @@ function dn_send($to, $subject, $text, $html, $from, $replyTo, $envelopeFrom)
     return $params !== '' ? @mail($to, $encodedSubject, $message, implode("\r\n", $headers), $params)
                           : @mail($to, $encodedSubject, $message, implode("\r\n", $headers));
 }
-
