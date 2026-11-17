@@ -1,17 +1,176 @@
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/app/context/AppContext';
+import { useApp, isPI } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
+import { requestItemRemoval, stopRecurringSeries } from '@/app/lib/api';
+import type { SentOrder, SentOrderItem, RecurringSeries } from '@/app/context/AppContext';
+
+// Standard cover of an issue: "COVER A" / "CVR A" if the title says so, otherwise the first row of that issue.
+const isCoverA = (title: string) => /\b(COVER|CVR) A\b/i.test(title);
+
+// "Recurring Series": the series this customer asked the shop to set aside. The shop keeps the real list.
+// For each series we look in this month's catalog for the next issue, so it can be added to the cart.
+function RecurringSection() {
+  const { ready, recurringSeries, removeRecurringSeries, addToCart } = useApp();
+  const [catalog, setCatalog] = useState<Product[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    getCatalogFromCSV().then((items) => { if (alive) setCatalog(items); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // Next issue in this month's catalog: the lowest issue number above "last ordered".
+  const nextIssue = (s: RecurringSeries): Product | null => {
+    const rows = catalog.filter((p) => p.keyword && p.keyword.toUpperCase() === s.keyword.toUpperCase() && p.issue > s.lastIssue);
+    if (rows.length === 0) return null;
+    const lowest = Math.min(...rows.map((p) => p.issue));
+    const issueRows = rows.filter((p) => p.issue === lowest);
+    return issueRows.find((p) => isCoverA(p.title)) ?? issueRows[0];
+  };
+
+  const toggle = (keyword: string) =>
+    setSelected((prev) => (prev.includes(keyword) ? prev.filter((k) => k !== keyword) : [...prev, keyword]));
+
+  const stop = async () => {
+    const chosen = recurringSeries.filter((s) => selected.includes(s.keyword));
+    if (chosen.length === 0) { setError('Tick at least one series to stop.'); return; }
+    if (!window.confirm(`Ask the shop to stop setting aside: ${chosen.map((s) => s.keyword).join(', ')}?`)) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const receipt = await stopRecurringSeries(chosen[0].email, chosen[0].name, chosen.map((s) => s.keyword));
+      removeRecurringSeries(chosen.map((s) => s.keyword));
+      setSelected([]);
+      setMessage(`Request ${receipt.reference} sent to the shop.${receipt.receipt_sent ? ' We emailed you a copy.' : ''}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send your request. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 pt-4">
+      <h3 className="text-lg text-center font-bold text-[#1b2a4a]">Recurring Series</h3>
+      {message && <p role="status" className="text-sm font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 rounded-md p-2">{message}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>}
+      {!ready ? null : recurringSeries.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+          <p className="text-slate-500 text-sm">No recurring series yet.</p>
+          <p className="text-slate-400 text-xs mt-1">In your cart, tick &quot;Also set aside every new issue&quot; on an issue of a series.</p>
+        </div>
+      ) : (
+        <>
+          {recurringSeries.map((s) => {
+            const next = nextIssue(s);
+            return (
+              <div key={s.keyword} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-1 text-left">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" aria-label={`Select ${s.keyword} to stop`} checked={selected.includes(s.keyword)} onChange={() => toggle(s.keyword)} />
+                  <span className="text-[#1b2a4a] text-sm font-bold break-words">{s.keyword}</span>
+                </label>
+                <p className="text-slate-600 text-xs">Last ordered: #{s.lastIssue}</p>
+                {next ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-emerald-700 text-xs font-semibold">#{next.issue} is in this month&apos;s catalog</p>
+                    <button type="button" className="text-xs text-red-600 font-semibold underline shrink-0"
+                      onClick={() => addToCart({ id: next.id, title: next.title, price: next.price, coverImage: next.coverImage, keyword: next.keyword, issue: next.issue })}>
+                      Add to cart
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-slate-500 text-xs">No newer issue in this month&apos;s catalog yet.</p>
+                )}
+              </div>
+            );
+          })}
+          <button type="button" onClick={stop} disabled={busy}
+            className="w-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm disabled:opacity-60">
+            {busy ? 'Sending...' : `Stop selected series${selected.length ? ` (${selected.length})` : ''}`}
+          </button>
+          <p className="text-xs text-white text-center">The shop keeps your recurring list. Stopping emails the shop and sends you a copy.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+// "Sent Orders": copies of orders sent from this browser. The customer can ask the shop to remove an item;
+// that emails the shop (and the customer). Nothing is stored on the server.
+function SentOrdersSection({ orders, onRequested }: { orders: SentOrder[]; onRequested: (reference: string, ids: string[]) => void }) {
+  const [busyKey, setBusyKey] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const remove = async (order: SentOrder, item: SentOrderItem) => {
+    if (!window.confirm(`Ask the shop to remove "${item.title}" from order ${order.reference}?`)) return;
+    setBusyKey(order.reference + item.id); setError(''); setMessage('');
+    try {
+      const receipt = await requestItemRemoval(order.email, order.name, order.reference, order.catalog, [
+        { id: item.id, title: item.title, quantity: item.quantity },
+      ]);
+      onRequested(order.reference, [item.id]);
+      setMessage(`Request ${receipt.reference} sent to the shop.${receipt.receipt_sent ? ' We emailed you a copy.' : ''} The shop will confirm by email.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send your request. Try again.');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  return (
+    <section className="space-y-3 pt-4">
+      <h3 className="text-lg text-center font-bold text-[#1b2a4a]">Sent Orders</h3>
+      {message && <p role="status" className="text-sm font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 rounded-md p-2">{message}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>}
+      {orders.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+          <p className="text-slate-500 text-sm">No sent orders in this browser yet.</p>
+          <p className="text-slate-400 text-xs mt-1">After you complete an order, a copy shows here so you can ask the shop to remove an item.</p>
+        </div>
+      ) : (
+        orders.map((order) => (
+          <div key={order.reference} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2 text-left">
+            <p className="text-[#1b2a4a] text-sm font-bold">Order {order.reference}</p>
+            <p className="text-slate-500 text-xs">{new Date(order.placedAt).toLocaleDateString()}</p>
+            {order.items.map((item) => (
+              <div key={item.id} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                <div className="min-w-0">
+                  <p className="text-[#1b2a4a] text-sm font-semibold break-words">{item.title}</p>
+                  <p className="text-slate-600 text-xs">Qty: {item.quantity} · {item.unit_price === null || !(item.unit_price > 0) ? 'Price to be confirmed' : `$${item.unit_price.toFixed(2)} each`}</p>
+                </div>
+                {item.removalRequested ? (
+                  <span className="text-xs font-semibold text-slate-500 shrink-0">Removal requested</span>
+                ) : (
+                  <button type="button" disabled={busyKey !== ''} onClick={() => remove(order, item)}
+                    className="text-xs text-red-600 font-semibold underline shrink-0 disabled:opacity-50">
+                    {busyKey === order.reference + item.id ? 'Sending...' : 'Remove'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
 
 export default function MenuPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders,addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
+  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders,addToCart, resetCart, itemCount, totalQty, piQty, total, sentOrders, markRemovalRequested } = useApp(); // Cart context state and actions
 
   //Logout event handler. Clears session data and redirects to the login page.
 const handleLogout = (e: React.MouseEvent) => {
@@ -105,6 +264,8 @@ const handleLogout = (e: React.MouseEvent) => {
               Current mailing and order discounts show here.
             </p>
           </div>
+
+          <CatalogLinks />
 
           <div className="space-y-2 pt-2">
             <button
@@ -200,6 +361,7 @@ const handleLogout = (e: React.MouseEvent) => {
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: {itemCount}</span>
         <span>Qty: {totalQty}</span>
+        {piQty > 0 && <span>PI: {piQty}</span>}
         <span>Total: ${total.toFixed(2)}</span>
       </div>
 
@@ -228,8 +390,9 @@ const handleLogout = (e: React.MouseEvent) => {
                     >
                     <p className="text-[#1b2a4a] text-sm text-center font-semibold truncate">{item.title}</p>
                     <p className="text-emerald-600 font-bold text-base text-center">
-                      ${item.price?.toFixed(2)}
+                      {isPI(item.price) ? 'Price to be confirmed' : `$${item.price.toFixed(2)}`}
                     </p>
+                    <p className="text-slate-600 text-xs font-semibold text-center">Qty: {item.quantity ?? 1}</p>
                   </div>
                   <button
                     onClick={() => removeReoccurringOrder(item.id)} // Remove the saved order
@@ -260,6 +423,8 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
         )}
+        <RecurringSection />
+        <SentOrdersSection orders={sentOrders} onRequested={markRemovalRequested} />
       </main>
     </div>
   );
