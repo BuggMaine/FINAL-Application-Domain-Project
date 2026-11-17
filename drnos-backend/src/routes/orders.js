@@ -48,6 +48,14 @@ router.post(
       if (name.length > 100) throw httpError(400, 'Name must be at most 100 characters');
     }
 
+    // Optional message from the customer to the shop (plain text, goes into both emails).
+    let note = '';
+    if (body.note !== undefined && body.note !== null && body.note !== '') {
+      if (typeof body.note !== 'string') throw httpError(400, 'Message must be text');
+      note = body.note.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/g, '').replace(/\n{3,}/g, '\n\n').trim();
+      if (note.length > 500) throw httpError(400, 'Message must be at most 500 characters');
+    }
+
     if (!Array.isArray(body.items) || body.items.length === 0) throw httpError(400, 'Your cart is empty');
     if (body.items.length > MAX_LINES) throw httpError(400, `An order can have at most ${MAX_LINES} different items`);
 
@@ -75,7 +83,7 @@ router.post(
     });
 
     const placedAt = new Date();
-    const order = { reference: makeReference(placedAt), placedAt, items, total: centsTotal(items) };
+    const order = { reference: makeReference(placedAt), placedAt, items, total: centsTotal(items), note };
     const customer = { name, email };
 
     // 1. The shop. If this fails the order would be lost, so tell the customer to retry.

@@ -5,14 +5,14 @@ import CatalogLinks from '@/app/components/CatalogLinks';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp, isPI } from '@/app/context/AppContext';
+import { useApp, isPI, lineTotal } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
 import { withBase } from '@/app/lib/paths';
 import { getCatalogName } from '@/app/data/catalog';
 
 export default function CartPage() {
   const router = useRouter(); // Router for navigation
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring, addSentOrder, setRecurring, addRecurringSeries, noteIssuesOrdered } = useApp(); // App context for cart state and actions
+  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring, addSentOrder, setRecurring, addRecurringSeries, noteIssuesOrdered, orderNote, setOrderNote } = useApp(); // App context for cart state and actions
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
   const [searchQuery, setSearchQuery] = useState(''); // Search query state
   // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
@@ -28,14 +28,14 @@ export default function CartPage() {
     setError('');
     setBusy(true);
     try {
-      const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => (l.recurring ? { id: l.id, quantity: l.quantity, recurring: true } : { id: l.id, quantity: l.quantity })));
+      const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => ({ id: l.id, quantity: l.quantity, ...(l.recurring ? { recurring: true } : {}), ...(l.catalog ? { catalog: l.catalog } : {}) })), orderNote.trim());
       addSentOrder({
         reference: receipt.reference,
         placedAt: new Date().toISOString(),
         catalog: await getCatalogName(),
         email: email.trim(),
         name: name.trim(),
-        items: receipt.items.map((i) => ({ id: i.id, title: i.title, quantity: i.quantity, unit_price: i.unit_price })),
+        items: receipt.items.map((i) => ({ id: i.id, title: i.title, quantity: i.quantity, unit_price: i.unit_price, catalog: cart.find((l) => l.id === i.id)?.catalog })),
       });
       addRecurringSeries(receipt.recurring ?? [], email.trim(), name.trim());
       noteIssuesOrdered(cart);
@@ -264,12 +264,15 @@ const handleLogout = (e: React.MouseEvent) => {
               <div key={line.id} className="bg-white rounded-2xl p-3 shadow-sm space-y-1">
                 <button
                   type="button"
-                  onClick={() => router.push(`/product?id=${encodeURIComponent(line.id)}`)}
+                  onClick={() => router.push(`/product?id=${encodeURIComponent(line.id)}${line.catalog ? `&catalog=${encodeURIComponent(line.catalog)}` : ''}`)}
                   className="text-left font-semibold hover:underline cursor-pointer focus:outline-none block w-full"
                 >
                   <p className="text-[#1b2a4a] text-sm break-words">{line.title}</p>
                 </button>
-                <p className="text-emerald-600 text-sm font-bold">{isPI(line.price) ? 'Price to be confirmed' : `$${line.price.toFixed(2)}`}</p>
+                <p className="text-emerald-600 text-sm font-bold">
+                  {isPI(line.price) ? 'Price to be confirmed' : `$${lineTotal(line.price, line.quantity).toFixed(2)}`}
+                  {!isPI(line.price) && line.quantity > 1 && <span className="text-slate-500 text-xs font-normal"> (${line.price.toFixed(2)} each)</span>}
+                </p>
                 <div className="flex items-center gap-2">
                   <button aria-label="Decrease quantity" onClick={() => setQuantity(line.id, line.quantity - 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">−</button>
                   <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>
@@ -303,6 +306,13 @@ const handleLogout = (e: React.MouseEvent) => {
                   <label htmlFor="email" className="block text-xs font-semibold text-[#1b2a4a]">Your email (required)</label>
                   <input id="email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)}
                     className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]" placeholder="name@email.com" />
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="note" className="block text-xs font-semibold text-[#1b2a4a]">Message to the shop (optional)</label>
+                  <textarea id="note" rows={3} maxLength={500} value={orderNote} onChange={(e) => setOrderNote(e.target.value)}
+                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a] text-sm" placeholder="Pickup time, variant preferences, questions..." />
+                  <p className="text-[11px] text-slate-400 text-right">{orderNote.length}/500</p>
                 </div>
 
                 <p className="text-xs text-slate-500">

@@ -36,7 +36,8 @@ export class ApiError extends Error {
 export async function submitOrder(
   email: string,
   name: string,
-  items: { id: string; quantity: number; recurring?: boolean }[]
+  items: { id: string; quantity: number; recurring?: boolean; catalog?: string }[],
+  note = ''
 ): Promise<OrderReceipt> {
   let res: Response;
   try {
@@ -44,7 +45,7 @@ export async function submitOrder(
     res = await fetch(ORDER_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name, items, catalog }),
+      body: JSON.stringify({ email, name, items, catalog, note }),
     });
   } catch {
     throw new ApiError('Cannot reach the server. Check your connection and try again.', 0);

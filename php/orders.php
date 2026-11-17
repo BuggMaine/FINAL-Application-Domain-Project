@@ -1,7 +1,9 @@
 <?php
 // POST orders.php: complete an order. Nothing about the customer or the order is saved.
 //
-// The web page sends JSON: { "email": "...", "name": "...", "catalog": "KSU_Nov26", "items": [ {"id": "SKU", "quantity": 1, "recurring": true} ] }
+// The web page sends JSON: { "email": "...", "name": "...", "catalog": "KSU_Nov26", "note": "optional message to the shop (500 characters at most)",
+//   "items": [ {"id": "SKU", "quantity": 1, "recurring": true, "catalog": "KSU_Oct26"} ] }
+// ("catalog" on a line = that item came from another month's catalog; without it the item is checked against the top-level "catalog".)
 // ("recurring": true on a line = also set aside every new issue of that item's series; the series is the catalog's Title Keyword.)
 // 
 // Titles and prices are looked up in the catalog .csv here, so the browser cannot change a price.
@@ -44,6 +46,20 @@ if (isset($body['name']) && $body['name'] !== '' && $body['name'] !== null) {
     }
 }
 
+// Optional message from the customer to the shop (plain text, goes into both emails).
+$note = '';
+if (isset($body['note']) && $body['note'] !== '' && $body['note'] !== null) {
+    if (!is_string($body['note'])) {
+        dn_fail(400, 'Message must be text');
+    }
+    $note = preg_replace('/\r\n?/', "\n", $body['note']);
+    $note = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/', '', $note); // no control characters
+    $note = trim(preg_replace('/\n{3,}/', "\n\n", $note));
+    if ((function_exists('mb_strlen') ? mb_strlen($note, 'UTF-8') : strlen($note)) > 500) {
+        dn_fail(400, 'Message must be at most 500 characters');
+    }
+}
+
 if (!isset($body['items']) || !is_array($body['items']) || count($body['items']) === 0) {
     dn_fail(400, 'Your cart is empty');
 }
@@ -54,6 +70,7 @@ if (count($body['items']) > MAX_LINES) {
 // Merge repeated SKUs, then check quantities.
 $wanted = array();
 $recurringIds = array();
+$lineCatalog = array(); // item id => catalog name it came from ('' = the order's main catalog)
 foreach ($body['items'] as $line) {
     if (!is_array($line) || !isset($line['id']) || !is_string($line['id']) || trim($line['id']) === '' || strlen($line['id']) > 40) {
         dn_fail(400, 'Every item needs an id');
@@ -63,6 +80,14 @@ foreach ($body['items'] as $line) {
     }
     $id = trim($line['id']);
     $wanted[$id] = (isset($wanted[$id]) ? $wanted[$id] : 0) + $line['quantity'];
+    if (isset($line['catalog']) && $line['catalog'] !== '' && $line['catalog'] !== null) {
+        if (!is_string($line['catalog'])) {
+            dn_fail(400, 'Unknown catalog.');
+        }
+        if (empty($lineCatalog[$id])) {
+            $lineCatalog[$id] = $line['catalog'];
+        }
+    }
     if (isset($line['recurring']) && $line['recurring'] === true) {
         $recurringIds[$id] = true; // "also order every new issue of this series"
     }
@@ -74,28 +99,39 @@ foreach ($wanted as $id => $qty) {
 }
 
 // ---------- Look every item up in the catalog ----------
+// Each item is checked against the catalog it came from (so an order can mix months); items without one use the order's catalog.
 $catalogs = dn_list_catalogs($config['CATALOG_DIR']);
-$file = null;
 $requested = isset($body['catalog']) && is_string($body['catalog']) ? $body['catalog'] : '';
-foreach ($catalogs as $c) {
-    if ($requested === '' ? $c === $catalogs[0] : $c['name'] === $requested) {
-        $file = $c['file'];
-        break;
+$mainName = $requested === '' ? ($catalogs ? $catalogs[0]['name'] : '') : $requested;
+$loaded = array(); // catalog name => loaded catalog
+function dn_catalog_by_name($name, $catalogs, $config, &$loaded)
+{
+    if (isset($loaded[$name])) {
+        return $loaded[$name];
     }
+    foreach ($catalogs as $c) {
+        if ($c['name'] === $name) {
+            $data = dn_load_catalog($c['file']);
+            if ($data === null) {
+                error_log('Dr No orders: could not read a catalog file');
+                dn_fail(500, 'The catalog could not be read. Please try again later.');
+            }
+            return $loaded[$name] = $data;
+        }
+    }
+    dn_fail(400, $name === '' ? 'No catalog is available right now.' : 'Unknown catalog.');
 }
-if ($file === null) {
-    dn_fail(400, $requested === '' ? 'No catalog is available right now.' : 'Unknown catalog.');
-}
-$catalog = dn_load_catalog($file);
-if ($catalog === null) {
-    error_log('Dr No orders: could not read the catalog file');
-    dn_fail(500, 'The catalog could not be read. Please try again later.');
-}
+$entries = array(); // item id => catalog row
 $missing = array();
 foreach ($wanted as $id => $qty) {
-    if (!isset($catalog[(string)$id])) {
+    $cname = !empty($lineCatalog[$id]) ? $lineCatalog[$id] : $mainName;
+    $data = dn_catalog_by_name($cname, $catalogs, $config, $loaded);
+    if (!isset($data[(string)$id])) {
         $missing[] = (string)$id;
+        continue;
     }
+    $entries[(string)$id] = $data[(string)$id];
+    $entries[(string)$id]['catalog'] = $cname;
 }
 if ($missing) {
     dn_fail(400, 'No longer in the catalog: ' . implode(', ', array_slice($missing, 0, 5)) . '. Remove ' . (count($missing) === 1 ? 'it' : 'them') . ' from your cart and try again.');
@@ -103,19 +139,22 @@ if ($missing) {
 
 $items = array();
 $cents = 0;
+$catalogNames = array();
 foreach ($wanted as $id => $qty) {
-    $entry = $catalog[(string)$id];
-    $items[] = array('id' => (string)$id, 'title' => $entry['title'], 'quantity' => $qty, 'unit_price' => $entry['price']);
+    $entry = $entries[(string)$id];
+    $items[] = array('id' => (string)$id, 'title' => $entry['title'], 'quantity' => $qty, 'unit_price' => $entry['price'], 'catalog' => $entry['catalog']);
+    $catalogNames[$entry['catalog']] = true;
     if ($entry['price'] !== null) {
         $cents += (int)round($entry['price'] * 100) * $qty;
     }
 }
 $total = $cents / 100;
+$mixed = count($catalogNames) > 1; // the shop email then shows each item's catalog
 
 // Recurring series: the series is the catalog's Title Keyword. One entry per series (the highest issue ordered).
 $recurring = array();
 foreach ($recurringIds as $id => $flag) {
-    $entry = $catalog[(string)$id];
+    $entry = $entries[(string)$id];
     if ($entry['keyword'] === '' || $entry['issue'] < 1) {
         dn_fail(400, '"' . $entry['title'] . '" is not part of a numbered series, so it cannot be set up as a recurring order.');
     }
@@ -153,13 +192,18 @@ function dn_recurring_html($recurring)
 }
 function dn_price_text($item)
 {
-    return $item['unit_price'] === null ? 'Price to be confirmed' : dn_money($item['unit_price']) . ' each';
+    if ($item['unit_price'] === null) {
+        return 'Price to be confirmed';
+    }
+    // The whole line (quantity x price), with the single price in brackets when there is more than one.
+    $line = dn_money(round($item['unit_price'] * 100) * $item['quantity'] / 100);
+    return $item['quantity'] > 1 ? $line . ' (' . dn_money($item['unit_price']) . ' each)' : $line;
 }
-function dn_items_table($items)
+function dn_items_table($items, $showCatalog = false)
 {
     $rows = '';
     foreach ($items as $i) {
-        $rows .= '<tr><td style="padding:4px 8px">' . dn_h($i['title']) . '</td><td style="padding:4px 8px;text-align:center">' . $i['quantity']
+        $rows .= '<tr><td style="padding:4px 8px">' . dn_h($i['title']) . ($showCatalog ? ' <em>(' . dn_h($i['catalog']) . ')</em>' : '') . '</td><td style="padding:4px 8px;text-align:center">' . $i['quantity']
             . '</td><td style="padding:4px 8px">' . dn_h(dn_price_text($i)) . '</td></tr>';
     }
     return '<table style="border-collapse:collapse" border="1"><tr><th style="padding:4px 8px">Item</th><th style="padding:4px 8px">Qty</th><th style="padding:4px 8px">Price</th></tr>' . $rows . '</table>';
@@ -177,9 +221,12 @@ $unpricedNote = 'Some items do not have a price yet ("Price to be confirmed"). T
 $who = $name !== '' ? $name . ' <' . $email . '>' : $email;
 $shopText = "New online order $reference\nPlaced: $when\nCustomer: $who\n(Reply to this email to reach the customer.)\n\nItems (SKU in brackets):\n";
 foreach ($items as $i) {
-    $shopText .= '  - ' . $i['quantity'] . ' x ' . $i['title'] . ' - ' . dn_price_text($i) . ' [' . $i['id'] . "]\n";
+    $shopText .= '  - ' . $i['quantity'] . ' x ' . $i['title'] . ' - ' . dn_price_text($i) . ' [' . $i['id'] . ']' . ($mixed ? ' (catalog ' . $i['catalog'] . ')' : '') . "\n";
 }
 $shopText .= "\nTotal of priced items: " . dn_money($total) . "\n";
+if ($note !== '') {
+    $shopText .= "\nMESSAGE FROM THE CUSTOMER:\n" . $note . "\n";
+}
 if ($unpriced) {
     $shopText .= "\nPRICE INQUIRY (PI) items - please email the price to the customer: " . implode('; ', $unpriced) . "\n";
 }
@@ -190,12 +237,13 @@ if ($recurring) {
     }
 }
 $shopHtml = '<div style="font-family:Arial,sans-serif;font-size:14px"><p><strong>New online order ' . dn_h($reference) . '</strong><br>Placed: ' . dn_h($when)
-    . '<br>Customer: ' . dn_h($who) . ' <em>(reply to this email to reach the customer)</em></p>' . dn_items_table($items)
+    . '<br>Customer: ' . dn_h($who) . ' <em>(reply to this email to reach the customer)</em></p>' . dn_items_table($items, $mixed)
     . '<p><strong>Total of priced items:</strong> ' . dn_money($total) . '</p>'
+    . ($note !== '' ? '<p><strong>MESSAGE FROM THE CUSTOMER:</strong><br>' . nl2br(dn_h($note), false) . '</p>' : '')
     . ($unpriced ? '<p><strong>PI items - please email the price to the customer:</strong> ' . dn_h(implode('; ', $unpriced)) . '</p>' : '')
     . dn_recurring_html($recurring)
     . '</div>';
-$shopSubject = 'New order ' . $reference . ($unpriced ? ' (has PI items)' : '') . ($recurring ? ' (RECURRING)' : '');
+$shopSubject = 'New order ' . $reference . ($unpriced ? ' (has PI items)' : '') . ($recurring ? ' (RECURRING)' : '') . ($note !== '' ? ' (MESSAGE)' : '');
 
 // Email to the customer
 $greeting = $name !== '' ? "Hi $name," : 'Hi,';
@@ -205,6 +253,9 @@ foreach ($items as $i) {
     $custText .= '  - ' . $i['quantity'] . ' x ' . $i['title'] . ' - ' . dn_price_text($i) . "\n";
 }
 $custText .= "\nTotal of priced items: " . dn_money($total) . "\n" . ($unpriced ? "\n$unpricedNote\n" : '');
+if ($note !== '') {
+    $custText .= "\nYour message to the shop:\n" . $note . "\n";
+}
 $recurringNote = "$shop will set aside each new issue of these series for you, after the issue you ordered. To stop, use \"Recurring Series\" in the app, or reply to this email.";
 if ($recurring) {
     $custText .= "\nYour recurring series:\n";
@@ -217,6 +268,7 @@ $custText .= "\n$contact\n\n$shop\n";
 $custHtml = '<div style="font-family:Arial,sans-serif;font-size:14px"><p>' . dn_h($greeting) . '</p><p>Thank you for your order with ' . dn_h($shop) . '.</p>'
     . '<p><strong>Reference:</strong> ' . dn_h($reference) . '<br><strong>Date:</strong> ' . dn_h($when) . '</p>' . dn_items_table($items)
     . '<p><strong>Total of priced items:</strong> ' . dn_money($total) . '</p>' . ($unpriced ? '<p>' . dn_h($unpricedNote) . '</p>' : '')
+    . ($note !== '' ? '<p><strong>Your message to the shop:</strong><br>' . nl2br(dn_h($note), false) . '</p>' : '')
     . ($recurring ? '<p><strong>Your recurring series:</strong></p><ul>' . implode('', array_map(function ($r) {
         return '<li>' . dn_h($r['series']) . ', every new issue after #' . (int)$r['last_issue'] . '</li>';
     }, $recurring)) . '</ul><p>' . dn_h($recurringNote) . '</p>' : '')
@@ -236,6 +288,6 @@ if (!$receiptSent) {
 }
 
 error_log('Dr No order ' . $reference . ': ' . count($items) . ' item(s), receipt ' . ($receiptSent ? 'sent' : 'NOT sent')); // no customer details are logged
-dn_reply(201, array('reference' => $reference, 'receipt_sent' => (bool)$receiptSent, 'items' => $items, 'total' => $total, 'recurring' => array_map(function ($r) {
+dn_reply(201, array('reference' => $reference, 'receipt_sent' => (bool)$receiptSent, 'items' => $items, 'note_sent' => $note !== '', 'total' => $total, 'recurring' => array_map(function ($r) {
     return array('series' => $r['series'], 'last_issue' => $r['last_issue']);
 }, $recurring)));

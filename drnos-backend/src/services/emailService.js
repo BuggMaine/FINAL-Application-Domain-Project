@@ -64,7 +64,13 @@ function escapeHtml(text) {
 }
 
 const money = (amount) => `$${amount.toFixed(2)}`;
-const priceText = (item) => (item.unit_price === null ? 'Price to be confirmed' : `${money(item.unit_price)} each`);
+// The whole line (quantity x price), with the single price in brackets when there is more than one.
+const priceText = (item) =>
+  item.unit_price === null
+    ? 'Price to be confirmed'
+    : item.quantity > 1
+      ? `${money((Math.round(item.unit_price * 100) * item.quantity) / 100)} (${money(item.unit_price)} each)`
+      : money(item.unit_price);
 
 const UNPRICED_NOTE =
   'Some items do not have a price yet ("Price to be confirmed"). They are not included in the total above.';
@@ -110,6 +116,7 @@ function buildCustomerEmail(customer, order) {
     '',
     `Total of priced items: ${money(order.total)}`,
     ...(hasUnpriced ? ['', UNPRICED_NOTE] : []),
+    ...(order.note ? ['', 'Your message to the shop:', order.note] : []),
     '',
     contact,
     '',
@@ -123,6 +130,7 @@ function buildCustomerEmail(customer, order) {
     ${itemsTable(order.items)}
     <p><strong>Total of priced items:</strong> ${money(order.total)}</p>
     ${hasUnpriced ? `<p>${escapeHtml(UNPRICED_NOTE)}</p>` : ''}
+    ${order.note ? `<p><strong>Your message to the shop:</strong><br>${escapeHtml(order.note).replace(/\n/g, '<br>')}</p>` : ''}
     <p>${escapeHtml(contact)}</p>
     <p>${SHOP_NAME}</p>
   </div>`;
@@ -146,6 +154,7 @@ function buildStoreEmail(customer, order) {
     '',
     `Total of priced items: ${money(order.total)}`,
     ...(unpriced.length ? ['', `PRICE INQUIRY (PI) items - please email the price to the customer: ${unpriced.map((i) => i.title).join('; ')}`] : []),
+    ...(order.note ? ['', 'MESSAGE FROM THE CUSTOMER:', order.note] : []),
   ].join('\n');
 
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px">
@@ -153,10 +162,11 @@ function buildStoreEmail(customer, order) {
        Customer: ${escapeHtml(who)} <em>(reply to this email to reach the customer)</em></p>
     ${itemsTable(order.items)}
     <p><strong>Total of priced items:</strong> ${money(order.total)}</p>
+    ${order.note ? `<p><strong>MESSAGE FROM THE CUSTOMER:</strong><br>${escapeHtml(order.note).replace(/\n/g, '<br>')}</p>` : ''}
     ${unpriced.length ? `<p><strong>PI items - please email the price to the customer:</strong> ${escapeHtml(unpriced.map((i) => i.title).join('; '))}</p>` : ''}
   </div>`;
 
-  return { subject: `New order ${order.reference}${unpriced.length ? ' (has PI items)' : ''}`, text, html };
+  return { subject: `New order ${order.reference}${unpriced.length ? ' (has PI items)' : ''}${order.note ? ' (MESSAGE)' : ''}`, text, html };
 }
 
 function logPreview(label, info) {

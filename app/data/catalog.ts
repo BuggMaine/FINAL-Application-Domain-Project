@@ -20,6 +20,7 @@ export interface Product {
   description: string;
   price: number;
   coverImage?: string;
+  catalog?: string; // which catalog file this row came from (so an order can be checked against the right month)
 }
 
 // Column positions in Buck's CSV (there is no header row). If the export layout changes, edit only this list.
@@ -84,16 +85,57 @@ async function resolveCatalogName(ignoreChosen = false): Promise<string> {
   } catch {
     /* sessionStorage can be blocked: fall through to the newest catalog */
   }
+  return (await fetchCatalogNames())[0] ?? DEFAULT_CATALOG;
+}
+
+// The catalogs on the server (newest first), from catalogs.php. Empty if the list is not available (e.g. in development).
+async function fetchCatalogNames(): Promise<string[]> {
   try {
     const res = await fetch(`${PHP_URL}/catalogs.php`, { cache: 'no-store' });
     if (res.ok) {
       const list = await res.json();
-      if (typeof list?.latest === 'string' && VALID_NAME.test(list.latest)) return list.latest;
+      if (Array.isArray(list?.catalogs)) {
+        const names = list.catalogs.map((c: { name?: unknown }) => c?.name).filter((n: unknown): n is string => typeof n === 'string' && VALID_NAME.test(n));
+        if (names.length > 0) return names;
+      }
+      if (typeof list?.latest === 'string' && VALID_NAME.test(list.latest)) return [list.latest];
     }
   } catch {
-    /* no list available: use the default */
+    /* no list available */
   }
-  return DEFAULT_CATALOG;
+  return [];
+}
+
+// "KSU_Nov26" -> "KSU Nov 2026" for display. Names that do not follow the pattern are shown as they are.
+export function catalogLabel(name: string): string {
+  const m = name.match(/^(.*?)[_\- ]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[_\- ]?(\d{2})$/i);
+  if (!m) return name.replace(/_/g, ' ');
+  const month = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+  return `${m[1] ? m[1].replace(/_/g, ' ') + ' ' : ''}${month} 20${m[3]}`;
+}
+
+// What the catalog picker shows: every catalog on the server (newest first), always including the one in use.
+export async function listCatalogs(): Promise<{ name: string; label: string; current: boolean }[]> {
+  const current = await getCatalogName();
+  const names = await fetchCatalogNames();
+  if (!names.includes(current)) names.push(current);
+  return names.map((name) => ({ name, label: catalogLabel(name), current: name === current }));
+}
+
+// Picks a catalog for the rest of this visit (this tab). The page is reloaded afterwards so every screen shows it.
+export function setCatalogChoice(name: string): void {
+  if (!VALID_NAME.test(name)) return;
+  try {
+    sessionStorage.setItem(CATALOG_KEY, name);
+    sessionStorage.removeItem('featuredItems'); // the featured picks were made for the old choice
+  } catch {
+    /* sessionStorage can be blocked: the choice is not remembered */
+  }
+}
+
+// Items of one named catalog, without changing the catalog chosen for this visit (for a product from another month).
+export function getCatalogItems(name: string): Promise<Product[]> {
+  return VALID_NAME.test(name) ? loadOnce(name) : Promise.resolve([]);
 }
 
 // One download and one read per catalog per page load, shared by every page.
@@ -132,7 +174,7 @@ async function loadCatalog(name: string): Promise<Product[]> {
     const items = new Map<string, Product>(); // a repeated SKU keeps the last row, like the order sender does
     for (const row of parsed.data) {
       const product = toProduct(row);
-      if (product) items.set(product.id, product);
+      if (product) items.set(product.id, { ...product, catalog: name });
     }
     return Array.from(items.values());
   } catch (error) {
@@ -142,8 +184,12 @@ async function loadCatalog(name: string): Promise<Product[]> {
 }
 
 // Loads featured.csv live from the server every time using BASE_PATH so edits show up instantly.
+// Only the SKU (first column) of each row is used: the item itself is taken from the catalog being shown,
+// so a featured item always has the right price and can always be ordered from that catalog.
+// If featured.csv is missing, empty, or none of its SKUs are in this catalog, 4 random items of the catalog are shown.
 export async function getFeaturedFromCSV(fallbackCatalog?: Product[]): Promise<Product[]> {
-  let featured: Product[] = [];
+  const catalog = fallbackCatalog ?? (await getCatalogFromCSV());
+  const skus = new Set<string>();
   try {
     const res = await fetch(`${BASE_PATH}/featured.csv?t=` + Date.now(), { cache: 'no-store' });
     if (res.ok) {
@@ -151,19 +197,18 @@ export async function getFeaturedFromCSV(fallbackCatalog?: Product[]): Promise<P
       // Guard against accidentally parsing HTML if the file isn't found
       if (!text.trim().startsWith('<!DOCTYPE') && !text.trim().startsWith('<html')) {
         const parsed = Papa.parse<string[]>(text, { header: false, skipEmptyLines: true });
-        const items = new Map<string, Product>();
         for (const row of parsed.data) {
-          const product = toProduct(row);
-          if (product) items.set(product.id, product);
+          const sku = (row[COL.sku] ?? '').trim();
+          if (sku) skus.add(sku);
         }
-        featured = Array.from(items.values());
       }
     }
   } catch (error) {
     console.error('Featured load error:', error);
   }
 
-  const pool = featured.length > 0 ? featured : (fallbackCatalog ?? (await getCatalogFromCSV()));
+  const picked = catalog.filter((p) => skus.has(p.id));
+  const pool = picked.length > 0 ? picked : catalog;
   const shuffled = [...pool].sort(() => 0.5 - Math.random());
   return shuffled.slice(0, 4);
 }
