@@ -1,6 +1,8 @@
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';
+import AddToOrder from '@/app/components/AddToOrder';
+import CatalogPicker from '@/app/components/CatalogPicker';
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -62,7 +64,7 @@ function SearchContent() {
   const [searchQuery, setSearchQuery] = useState(query); // Sync search input with current query
   const [catalog, setCatalog] = useState<Product[]>([]); // Store the catalog data
   const [loading, setLoading] = useState(true); // Track loading state
-  const { addToCart, itemCount, totalQty, piQty, total } = useApp(); // Get cart state and actions from the app context
+  const { itemCount, totalQty, piQty, total } = useApp(); // Get cart state and actions from the app context
 
   // Filter choices, read from the page address
   const cat = searchParams.get('cat') || '';
@@ -371,6 +373,7 @@ const handleLogout = (e: React.MouseEvent) => {
 
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
+        <CatalogPicker />
         <div className="flex items-center justify-between">
           <button
             onClick={() => router.back()}
@@ -529,7 +532,7 @@ const handleLogout = (e: React.MouseEvent) => {
           {filteredProducts.slice(0, visibleCount).map((item, index) => (
             <div
               key={`${item.id}-${index}`}
-              onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}`)}
+              onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`)}
               className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between box-border"
             >
               <div className="space-y-1 text-left">
@@ -547,22 +550,7 @@ const handleLogout = (e: React.MouseEvent) => {
                 )}
               </div>
 
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  addToCart({ 
-                    id: item.id, 
-                    title: item.title, 
-                    price: item.price, 
-                    coverImage: item.coverImage,
-                    keyword: item.keyword,
-                    issue: item.issue
-                  });
-                }}
-                className="bg-red-600 text-white text-xs font-medium px-3.5 py-2 rounded-xl hover:bg-red-700 transition active:scale-95 shrink-0"
-              >
-                Add to Cart
-              </button>
+              <AddToOrder product={item} />
             </div>
           ))}
         </div>

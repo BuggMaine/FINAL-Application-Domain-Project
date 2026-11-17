@@ -26,6 +26,11 @@ return array(
     'RATE_LIMIT_MAX'    => 10,
     'RATE_LIMIT_WINDOW' => 900,
 
+    // Optional: lets you check that the host can send email. Set this to a long random word, open
+    // mail-test.php?token=THAT-WORD once in a browser (one test email goes to STORE_EMAIL), then set it back to ''.
+    // While it is '' (the default) mail-test.php does nothing.
+    'MAIL_TEST_TOKEN' => getenv('DN_MAIL_TEST_TOKEN') ?: '',
+
     // Only needed when the web page is served from a different address than this script
     // (for example while developing on localhost:3000). Leave '' on the real website.
     'ALLOWED_ORIGIN' => getenv('DN_ALLOWED_ORIGIN') ?: '',

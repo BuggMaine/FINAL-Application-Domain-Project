@@ -83,8 +83,8 @@ function RecurringSection() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-emerald-700 text-xs font-semibold">#{next.issue} is in this month&apos;s catalog</p>
                     <button type="button" className="text-xs text-red-600 font-semibold underline shrink-0"
-                      onClick={() => addToCart({ id: next.id, title: next.title, price: next.price, coverImage: next.coverImage, keyword: next.keyword, issue: next.issue })}>
-                      Add to cart
+                      onClick={() => addToCart({ id: next.id, title: next.title, price: next.price, coverImage: next.coverImage, keyword: next.keyword, issue: next.issue, catalog: next.catalog })}>
+                      Add to order
                     </button>
                   </div>
                 ) : (
@@ -170,7 +170,16 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders,addToCart, resetCart, itemCount, totalQty, piQty, total, sentOrders, markRemovalRequested } = useApp(); // Cart context state and actions
+  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders, addToCart, cart, orderNote, setOrderNote, resetCart, itemCount, totalQty, piQty, total, sentOrders, markRemovalRequested } = useApp(); // Cart context state and actions
+
+  // Puts every saved item into the order (an item already in the order is left alone), then goes to checkout.
+  const reorderAll = () => {
+    for (const item of reoccurringOrders) {
+      if (cart.some((l) => l.id === item.id)) continue;
+      addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage, keyword: item.keyword, issue: item.issue || undefined, catalog: item.catalog }, item.quantity ?? 1);
+    }
+    router.push('/cart');
+  };
 
   //Logout event handler. Clears session data and redirects to the login page.
 const handleLogout = (e: React.MouseEvent) => {
@@ -382,21 +391,23 @@ const handleLogout = (e: React.MouseEvent) => {
               {reoccurringOrders.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between box-border"
+                  className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm grid grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_1.5rem] items-center gap-2 box-border"
                 >
-                  <div
-                    className="space-y-1 pr-2 truncate text-center cursor-pointer"
-                    onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}`)} // Navigate to the product page
-                    >
-                    <p className="text-[#1b2a4a] text-sm text-center font-semibold truncate">{item.title}</p>
-                    <p className="text-emerald-600 font-bold text-base text-center">
-                      {isPI(item.price) ? 'Price to be confirmed' : `$${item.price.toFixed(2)}`}
-                    </p>
-                    <p className="text-slate-600 text-xs font-semibold text-center">Qty: {item.quantity ?? 1}</p>
-                  </div>
+                  {/* name on the left, quantity in the middle, price on the right */}
+                  <button
+                    type="button"
+                    className="text-left text-[#1b2a4a] text-sm font-semibold break-words cursor-pointer"
+                    onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`)} // Navigate to the product page
+                  >
+                    {item.title}
+                  </button>
+                  <p className="text-slate-700 text-xs font-semibold text-center">Qty: {item.quantity ?? 1}</p>
+                  <p className="text-emerald-600 font-bold text-sm text-right">
+                    {isPI(item.price) ? 'Price to be confirmed' : `$${item.price.toFixed(2)}`}
+                  </p>
                   <button
                     onClick={() => removeReoccurringOrder(item.id)} // Remove the saved order
-                    className="text-red-600 hover:text-red-500 font-bold text-sm p-2 transition-colors"
+                    className="text-red-600 hover:text-red-500 font-bold text-sm transition-colors"
                     title="Remove item"
                   >
                     ✕
@@ -404,6 +415,19 @@ const handleLogout = (e: React.MouseEvent) => {
                 </div>
               ))}
             </div>
+
+{reoccurringOrders.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
+              <label htmlFor="reorder-note" className="block text-xs font-semibold text-[#1b2a4a]">Message to the shop (optional)</label>
+              <textarea id="reorder-note" rows={2} maxLength={500} value={orderNote} onChange={(e) => setOrderNote(e.target.value)}
+                className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a] text-sm" placeholder="Anything the shop should know about this reorder..." />
+              <button type="button" onClick={reorderAll}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm">
+                Reorder these items
+              </button>
+              <p className="text-[11px] text-slate-500">Adds every saved item to your order, with its saved quantity, and takes you to checkout. Your message goes along in the email.</p>
+            </div>
+          )}
 
 {reoccurringOrders.length > 0 && (
             <button

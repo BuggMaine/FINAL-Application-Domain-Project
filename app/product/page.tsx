@@ -5,7 +5,7 @@ import CatalogLinks from '@/app/components/CatalogLinks';
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
-import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { getCatalogFromCSV, getCatalogItems, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
 
 function ProductDetailContent() {
@@ -18,6 +18,7 @@ function ProductDetailContent() {
   // Reading the ID from URL query string (?id=...)
   const searchParams = useSearchParams(); // Get the URL query string
   const id = searchParams.get('id') ?? ''; // Get the product ID from ?id=... in the address
+  const fromCatalog = searchParams.get('catalog') ?? ''; // optional ?catalog=NAME: the item belongs to another month's catalog
   
   const router = useRouter(); // Get the router for navigation
   const { addToCart, resetCart, itemCount, totalQty, piQty, total } = useApp(); // Get cart functions and totals from the app context
@@ -25,8 +26,8 @@ function ProductDetailContent() {
   useEffect(() => { // Load product details when the ID changes
     async function loadProduct() { // Load the product details from the catalog
       try {
-        const catalog = await getCatalogFromCSV(); // Load the catalog from the CSV file
-        const found = catalog.find((item) => String(item.id) === String(id)); // Find the product by ID
+        let found = (fromCatalog ? await getCatalogItems(fromCatalog) : []).find((item) => String(item.id) === String(id)); // the item's own month first
+        if (!found) found = (await getCatalogFromCSV()).find((item) => String(item.id) === String(id)); // Find the product by ID in the catalog in use
         setProduct(found || null);
       } catch (err) {
         console.error('Error loading product details:', err);
@@ -41,7 +42,7 @@ function ProductDetailContent() {
     } else {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, fromCatalog]);
 
   //Logout handler. Redirects people back to menu
 const handleLogout = (e: React.MouseEvent) => {
@@ -300,12 +301,12 @@ const handleLogout = (e: React.MouseEvent) => {
             </div>
           </div>
 
-          {/* Add to cart and back buttons */}
+          {/* Add to order and back buttons */}
           <button
-            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage, keyword: product.keyword, issue: product.issue }, quantity)}
+            onClick={() => addToCart({ id: product.id, title: product.title, price: product.price, coverImage: product.coverImage, keyword: product.keyword, issue: product.issue, catalog: product.catalog }, quantity)}
             className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-xl hover:bg-red-700 transition active:scale-95 shadow-sm"
           >
-            Add to Cart ({quantity})
+            Add to Order ({quantity})
           </button>
 
           <button

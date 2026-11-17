@@ -13,6 +13,7 @@ export interface CartLine {
   quantity: number;
   keyword?: string; // series name (Title Keyword column), for the recurring option
   issue?: number;
+  catalog?: string; // catalog file the item came from (an order checks each item against its own catalog)
   recurring?: boolean; // customer ticked "also order every new issue of this series"
 }
 
@@ -28,6 +29,7 @@ export interface SentOrderItem {
   title: string;
   quantity: number;
   unit_price: number | null;
+  catalog?: string;
   removalRequested?: boolean;
 }
 export interface SentOrder {
@@ -60,6 +62,8 @@ interface AppState {
   setQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
   setRecurring: (id: string, on: boolean) => void;
+  orderNote: string; // the customer's optional message to the shop (shared by checkout and reorder)
+  setOrderNote: (note: string) => void;
   clearCart: () => void;
   resetCart: () => void;
   itemCount: number;
@@ -90,6 +94,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [reoccurringOrders, setReoccurringOrders] = useState<SavedItem[]>([]);
   const [sentOrders, setSentOrders] = useState<SentOrder[]>([]);
   const [recurringSeries, setRecurringSeries] = useState<RecurringSeries[]>([]);
+  const [orderNote, setOrderNote] = useState('');
 
   // Function to load recurring orders based on active session email
   const loadUserOrders = () => {
@@ -165,7 +170,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCart((prev) => prev.map((l) => (l.id === id ? { ...l, recurring: on } : l)));
   }, []);
   const removeFromCart = useCallback((id: string) => setCart((prev) => prev.filter((l) => l.id !== id)), []);
-  const clearCart = useCallback(() => setCart([]), []);
+  const clearCart = useCallback(() => { setCart([]); setOrderNote(''); }, []);
   const resetCart = useCallback(() => {
     try { sessionStorage.removeItem(CART_KEY); } catch { /* ignore */ }
     setCart([]);
@@ -181,7 +186,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const productsToSave: SavedItem[] = cart.map((line) => ({
       quantity: line.quantity,
       id: line.id,
-      issue: 0,
+      issue: line.issue ?? 0,
+      keyword: line.keyword,
+      catalog: line.catalog,
       title: line.title,
       author: 'Catalog Item',
       illustrator: 'Unknown',
@@ -313,6 +320,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setQuantity,
       removeFromCart,
       setRecurring,
+      orderNote,
+      setOrderNote,
       clearCart,
       resetCart,
       itemCount: cart.length,
@@ -338,6 +347,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setQuantity,
       removeFromCart,
       setRecurring,
+      orderNote,
+      setOrderNote,
       clearCart,
       resetCart,
       reoccurringOrders,

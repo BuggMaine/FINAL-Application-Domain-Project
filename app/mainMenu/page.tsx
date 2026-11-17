@@ -1,18 +1,27 @@
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';
+import AddToOrder from '@/app/components/AddToOrder';
+import CatalogPicker from '@/app/components/CatalogPicker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/app/context/AppContext';
+import { useApp, isPI } from '@/app/context/AppContext';
 import { getCatalogFromCSV, getFeaturedFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
+
+const FALLBACK_CATALOG_LINKS = [
+  { name: 'PRH (Marvel, IDW, Boom, and Dark Horse) Catalog', url: 'https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Panels-Catalog-PDF.pdf' },
+  { name: 'Lunar: Next Phase (Includes DC, Image, Titan, and Mad Cave) Catalog', url: 'https://media.lunardistribution.com/files/lunarmedia/stamp10232026105131_NextPhase_ISSUE59_NOV_FOR_JAN.pdf' },
+  { name: 'DC Comics Catalog', url: 'https://media.lunardistribution.com/files/dc_connect_78.pdf' },
+  { name: 'Marvel Catalog', url: 'https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Marvel-Catalog.pdf' },
+];
 
 export default function MenuPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { addToCart, resetCart, itemCount, totalQty, piQty, total } = useApp(); // Cart context state and actions
+  const { resetCart, itemCount, totalQty, piQty, total } = useApp(); // Cart context state and actions
 
 // Shuffle the curated featured pool (or fallback catalog) and display 4 random items
 const handleRandomize = async () => {
@@ -36,6 +45,14 @@ const handleRandomize = async () => {
         } catch (err) {
           // Fallback to loading fresh CSV data if parsing fails
         }
+      }
+      // Nothing saved (first visit to this page, or the catalog was just switched): pick fresh featured items
+      try {
+        const featured = await getFeaturedFromCSV(await getCatalogFromCSV());
+        setFeaturedItems(featured);
+        sessionStorage.setItem('featuredItems', JSON.stringify(featured));
+      } catch (err) {
+        console.error('Error loading featured items:', err);
       }
     }
 
@@ -136,8 +153,6 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
-          <CatalogLinks />
-
           <div className="space-y-2 pt-2">
 
             {/*Sidebar button for "Saved Orders" names do not match currently*/}
@@ -235,6 +250,8 @@ const handleLogout = (e: React.MouseEvent) => {
 
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
+        <CatalogPicker />
+
         <div className="text-center">
           <div className="inline-flex items-center gap-3">
             <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight">
@@ -257,68 +274,25 @@ const handleLogout = (e: React.MouseEvent) => {
           {featuredItems.map((item) => (
             <div
               key={item.id}
-              onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}`)}
+              onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`)}
               className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between box-border"
             >
               <div className="space-y-1 text-left">
                 <p className="text-[#1b2a4a] text-sm font-semibold">{item.title}</p>
                 <p className="text-slate-500 text-xs font-normal">by {item.author}</p>
                 <p className="text-emerald-600 font-bold text-base">
-                  ${item.price.toFixed(2)}
+                  {isPI(item.price) ? 'Price to be confirmed' : `$${item.price.toFixed(2)}`}
                 </p>
               </div>
 
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage, keyword: item.keyword, issue: item.issue });
-                }}
-                className="bg-red-600 text-white text-xs font-medium px-3.5 py-2 rounded-xl hover:bg-red-700 transition active:scale-95 shrink-0"
-              >
-                Add to Cart
-              </button>
+              <AddToOrder product={item} />
             </div>
           ))}
         </div>
 
-        {/* External Catalog PDF Links */}
-        <div className="w-full pt-2 flex flex-col gap-3 text-center">
-          <header>
-            <h1 className="text-lg font-bold text-[#1b2a4a]">Catalogs:</h1>
-          </header>
-          <a
-            href="https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Panels-Catalog-PDF.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
-          >
-            PRH (Marvel, IDW, Boom, and Dark Horse) Catalog
-          </a>
-          <a
-            href="https://media.lunardistribution.com/files/lunarmedia/stamp10232026105131_NextPhase_ISSUE59_NOV_FOR_JAN.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
-          >
-            Lunar: Next Phase (Includes DC, Image, Titan, and Mad Cave) Catalog
-          </a>
-          <a
-            href="https://media.lunardistribution.com/files/dc_connect_78.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
-          >
-            DC Comics Catalog
-          </a>
-          <a
-            href="https://prhcomics.com/wp-content/uploads/2026/10/2026_November_PRH-Marvel-Catalog.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-2xl text-xs text-center block transition shadow-md [-webkit-text-stroke:0.2px_black]"
-          >
-            Marvel Catalog
-          </a>
-        </div>
+        {/* Catalog PDF links: the list lives in catalog-links.csv on the server (Buck edits it when a link moves).
+            The four below are only used if that file is missing or empty. */}
+        <CatalogLinks variant="buttons" fallback={FALLBACK_CATALOG_LINKS} />
       </main>
     </div>
   );
