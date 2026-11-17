@@ -24,7 +24,7 @@ function findCsv() {
     if (!fs.existsSync(dir)) continue;
     const files = fs
       .readdirSync(dir)
-      .filter((f) => f.toLowerCase().endsWith('.csv') && f.toLowerCase() !== 'catalog-links.csv') // catalog-links.csv is the list of web links, not a catalog
+      .filter((f) => f.toLowerCase().endsWith('.csv') && !['catalog-links.csv', 'featured.csv'].includes(f.toLowerCase())) // the web links and the featured picks are not catalogs
       .map((f) => path.join(dir, f))
       .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
     if (files.length > 0) return files[0];
