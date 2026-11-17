@@ -86,6 +86,9 @@ function dn_list_catalogs($dir)
     }
     foreach ($files as $file) {
         $name = basename($file, '.csv');
+        if (strtolower($name) === 'catalog-links' || strtolower($name) === 'featured') {
+            continue; // special non-catalog CSVs (web links and featured items)
+        }
         if (!preg_match('/^[A-Za-z0-9_\-]{1,60}$/', $name)) {
             continue; // only plain names can be requested by the website
         }
@@ -102,7 +105,7 @@ function dn_list_catalogs($dir)
     return $found;
 }
 
-/** Reads one catalog file into array(sku => array('title' => ..., 'price' => float or null)). Last duplicate SKU wins. */
+/** Reads one catalog file into array(sku => array('title', 'price' (float or null), 'keyword' (series name), 'issue' (number, 0 if none))). Last duplicate SKU wins. */
 function dn_load_catalog($file)
 {
     $text = @file_get_contents($file);
@@ -118,7 +121,109 @@ function dn_load_catalog($file)
         }
         $raw = isset($row[DN_COL_PRICE]) ? trim($row[DN_COL_PRICE]) : '';
         $price = (is_numeric($raw) && (float)$raw > 0) ? round((float)$raw, 2) : null; // "PI" or blank = no price yet
-        $catalog[$sku] = array('title' => $title, 'price' => $price);
+        $keyword = isset($row[DN_COL_KEYWORD]) ? trim($row[DN_COL_KEYWORD]) : '';
+        $issue = isset($row[DN_COL_ISSUE]) && ctype_digit(trim($row[DN_COL_ISSUE])) ? (int)trim($row[DN_COL_ISSUE]) : 0;
+        $catalog[$sku] = array('title' => $title, 'price' => $price, 'keyword' => $keyword, 'issue' => $issue);
     }
     return $catalog;
+}
+
+// ---------- Shared by orders.php and order-change.php ----------
+function dn_reply($status, $data)
+{
+    http_response_code($status);
+    echo json_encode($data);
+    exit;
+}
+
+function dn_fail($status, $message)
+{
+    dn_reply($status, array('error' => $message));
+}
+
+// ---------- Spam protection (no customer details are kept) ----------
+function dn_rate_limited($max, $window)
+{
+    if ($max <= 0) {
+        return false;
+    }
+    $key = hash('sha256', (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '') . '|' . __DIR__);
+    $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'drnos_rl_' . substr($key, 0, 32) . '.txt';
+    $now = time();
+    $fh = @fopen($file, 'c+');
+    if (!$fh) {
+        return false; // cannot check, so do not block customers
+    }
+    flock($fh, LOCK_EX);
+    $times = array_filter(array_map('intval', explode("\n", (string)stream_get_contents($fh))), function ($t) use ($now, $window) {
+        return $t > $now - $window;
+    });
+    $limited = count($times) >= $max;
+    if (!$limited) {
+        $times[] = $now;
+    }
+    ftruncate($fh, 0);
+    rewind($fh);
+    fwrite($fh, implode("\n", $times));
+    flock($fh, LOCK_UN);
+    fclose($fh);
+    return $limited;
+}
+
+
+/** Start of every endpoint: JSON headers, CORS, POST only, STORE_EMAIL set, not rate limited. */
+function dn_begin_post($config, $limitMessage)
+{
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    if ($config['ALLOWED_ORIGIN'] !== '') {
+        header('Access-Control-Allow-Origin: ' . $config['ALLOWED_ORIGIN']);
+        header('Access-Control-Allow-Methods: POST, OPTIONS');
+        header('Access-Control-Allow-Headers: Content-Type');
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+        http_response_code(204);
+        exit;
+    }
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        header('Allow: POST');
+        dn_fail(405, 'Use POST');
+    }
+    if (strpos($config['STORE_EMAIL'], 'PUT-A-TEST-EMAIL-HERE') !== false || !filter_var($config['STORE_EMAIL'], FILTER_VALIDATE_EMAIL)) {
+        error_log('Dr No orders: STORE_EMAIL is not set in config.php');
+        dn_fail(500, 'Ordering is not set up yet.');
+    }
+    if (dn_rate_limited((int)$config['RATE_LIMIT_MAX'], (int)$config['RATE_LIMIT_WINDOW'])) {
+        dn_fail(429, $limitMessage);
+    }
+}
+
+// ---------- Build the emails ----------
+function dn_h($text)
+{
+    return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
+}
+function dn_money($amount)
+{
+    return '$' . number_format($amount, 2);
+}
+/** Sends a text + HTML email with mail(). Every header value here is fixed or already checked (no line breaks). */
+function dn_send($to, $subject, $text, $html, $from, $replyTo, $envelopeFrom)
+{
+    $boundary = 'dn_' . bin2hex(random_bytes(12));
+    $headers = array(
+        'From: ' . $from,
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
+    );
+    if ($replyTo !== '') {
+        $headers[] = 'Reply-To: ' . $replyTo;
+    }
+    $message = '--' . $boundary . "\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text))
+        . '--' . $boundary . "\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html))
+        . '--' . $boundary . "--\r\n";
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $params = $envelopeFrom !== '' ? '-f' . escapeshellarg($envelopeFrom) : '';
+    return $params !== '' ? @mail($to, $encodedSubject, $message, implode("\r\n", $headers), $params)
+                          : @mail($to, $encodedSubject, $message, implode("\r\n", $headers));
 }

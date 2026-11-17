@@ -140,3 +140,30 @@ async function loadCatalog(name: string): Promise<Product[]> {
     return [];
   }
 }
+
+// Loads featured.csv live from the server every time using BASE_PATH so edits show up instantly.
+export async function getFeaturedFromCSV(fallbackCatalog?: Product[]): Promise<Product[]> {
+  let featured: Product[] = [];
+  try {
+    const res = await fetch(`${BASE_PATH}/featured.csv?t=` + Date.now(), { cache: 'no-store' });
+    if (res.ok) {
+      const text = await res.text();
+      // Guard against accidentally parsing HTML if the file isn't found
+      if (!text.trim().startsWith('<!DOCTYPE') && !text.trim().startsWith('<html')) {
+        const parsed = Papa.parse<string[]>(text, { header: false, skipEmptyLines: true });
+        const items = new Map<string, Product>();
+        for (const row of parsed.data) {
+          const product = toProduct(row);
+          if (product) items.set(product.id, product);
+        }
+        featured = Array.from(items.values());
+      }
+    }
+  } catch (error) {
+    console.error('Featured load error:', error);
+  }
+
+  const pool = featured.length > 0 ? featured : (fallbackCatalog ?? (await getCatalogFromCSV()));
+  const shuffled = [...pool].sort(() => 0.5 - Math.random());
+  return shuffled.slice(0, 4);
+}

@@ -1,15 +1,18 @@
 // Cart and checkout. The email and name typed here are sent with the order and are not kept anywhere.
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/app/context/AppContext';
+import { useApp, isPI } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
 import { withBase } from '@/app/lib/paths';
+import { getCatalogName } from '@/app/data/catalog';
 
 export default function CartPage() {
   const router = useRouter(); // Router for navigation
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring } = useApp(); // App context for cart state and actions
+  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring, addSentOrder, setRecurring, addRecurringSeries, noteIssuesOrdered } = useApp(); // App context for cart state and actions
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
   const [searchQuery, setSearchQuery] = useState(''); // Search query state
   // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
@@ -25,7 +28,17 @@ export default function CartPage() {
     setError('');
     setBusy(true);
     try {
-      const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => ({ id: l.id, quantity: l.quantity })));
+      const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => (l.recurring ? { id: l.id, quantity: l.quantity, recurring: true } : { id: l.id, quantity: l.quantity })));
+      addSentOrder({
+        reference: receipt.reference,
+        placedAt: new Date().toISOString(),
+        catalog: await getCatalogName(),
+        email: email.trim(),
+        name: name.trim(),
+        items: receipt.items.map((i) => ({ id: i.id, title: i.title, quantity: i.quantity, unit_price: i.unit_price })),
+      });
+      addRecurringSeries(receipt.recurring ?? [], email.trim(), name.trim());
+      noteIssuesOrdered(cart);
       clearCart();
       setEmail('');
       setDone(receipt);
@@ -138,6 +151,8 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
+          <CatalogLinks />
+
           <div className="space-y-2 pt-2">
             {/* Saved Orders button in side panel (names do not match currently) */}
 <button
@@ -215,6 +230,16 @@ const handleLogout = (e: React.MouseEvent) => {
                 ? 'We emailed you a copy. Keep it: it is your record of this order.'
                 : 'The shop received your order, but we could not email you a copy. Please save the reference above.'}
             </p>
+            {done.recurring && done.recurring.length > 0 && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-left space-y-1">
+                {done.recurring.map((r) => (
+                  <p key={r.series} className="text-xs text-[#1b2a4a]">
+                    Recurring order requested: <span className="font-bold">{r.series}</span>, every new issue after #{r.last_issue}.
+                  </p>
+                ))}
+                <p className="text-xs text-slate-600">The shop keeps your recurring list. Find it under &quot;Recurring Series&quot; on the Saved Orders page, where you can also stop it.</p>
+              </div>
+            )}
             <p className="text-slate-700 text-sm">
               Items with a price total <span className="font-bold">${done.total.toFixed(2)}</span>
               {piCount > 0 && ` (plus ${piCount} PI ${piCount === 1 ? 'item' : 'items'}, price confirmed by the shop)`}. There
@@ -244,13 +269,20 @@ const handleLogout = (e: React.MouseEvent) => {
                 >
                   <p className="text-[#1b2a4a] text-sm break-words">{line.title}</p>
                 </button>
-                <p className="text-emerald-600 text-sm font-bold">${line.price.toFixed(2)}</p>
+                <p className="text-emerald-600 text-sm font-bold">{isPI(line.price) ? 'Price to be confirmed' : `$${line.price.toFixed(2)}`}</p>
                 <div className="flex items-center gap-2">
                   <button aria-label="Decrease quantity" onClick={() => setQuantity(line.id, line.quantity - 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">−</button>
                   <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>
                   <button aria-label="Increase quantity" onClick={() => setQuantity(line.id, line.quantity + 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">+</button>
                   <button onClick={() => removeFromCart(line.id)} className="ml-auto text-xs text-red-600 font-semibold underline">Remove</button>
                 </div>
+                {/* Recurring option: only for an item that belongs to a numbered series (Title Keyword + issue number) */}
+                {line.keyword && (line.issue ?? 0) > 0 && (
+                  <label className="flex items-start gap-2 pt-1 text-xs text-[#1b2a4a] cursor-pointer">
+                    <input type="checkbox" className="mt-0.5" checked={!!line.recurring} onChange={(e) => setRecurring(line.id, e.target.checked)} />
+                    <span>Also set aside every new issue of <span className="font-bold">{line.keyword}</span> for me (recurring order)</span>
+                  </label>
+                )}
               </div>
             ))}
 

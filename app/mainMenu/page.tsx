@@ -1,9 +1,10 @@
 'use client';
 
+import CatalogLinks from '@/app/components/CatalogLinks';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/app/context/AppContext';
-import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { getCatalogFromCSV, getFeaturedFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
 
 export default function MenuPage() {
@@ -11,19 +12,19 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
   const [featuredItems, setFeaturedItems] = useState<Product[]>([]); // State to hold the 4 random featured items from the CSV
   const router = useRouter(); // Next.js router for navigation
-  const { addToCart, resetCart, itemCount, totalQty, total } = useApp(); // Cart context state and actions
+  const { addToCart, resetCart, itemCount, totalQty, piQty, total } = useApp(); // Cart context state and actions
 
-  //Randomizer for featured items. Pulls a random 4 comics from csv and displays it to menu. Shuffle button paired with it later to shuffle comics.
-  const handleRandomize = async () => {
+// Shuffle the curated featured pool (or fallback catalog) and display 4 random items
+const handleRandomize = async () => {
+  try {
     const fullCatalog = await getCatalogFromCSV();
-    if (fullCatalog.length > 0) {
-      const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
-      const selected = shuffled.slice(0, 4);
-      setFeaturedItems(selected);
-      sessionStorage.setItem('featuredItems', JSON.stringify(selected));
-    }
-  };
-
+    const featured = await getFeaturedFromCSV(fullCatalog);
+    setFeaturedItems(featured);
+    sessionStorage.setItem('featuredItems', JSON.stringify(featured));
+  } catch (err) {
+    console.error('Error shuffling featured items:', err);
+  }
+};
   // Load the 4 random CSV items saved during sign-in
   useEffect(() => {
     async function loadFeatured() {
@@ -135,6 +136,8 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
+          <CatalogLinks />
+
           <div className="space-y-2 pt-2">
 
             {/*Sidebar button for "Saved Orders" names do not match currently*/}
@@ -226,6 +229,7 @@ const handleLogout = (e: React.MouseEvent) => {
       <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
         <span>Items: {itemCount}</span>
         <span>Qty: {totalQty}</span>
+        {piQty > 0 && <span>PI: {piQty}</span>}
         <span>Total: ${total.toFixed(2)}</span>
       </div>
 
@@ -267,7 +271,7 @@ const handleLogout = (e: React.MouseEvent) => {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage });
+                  addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage, keyword: item.keyword, issue: item.issue });
                 }}
                 className="bg-red-600 text-white text-xs font-medium px-3.5 py-2 rounded-xl hover:bg-red-700 transition active:scale-95 shrink-0"
               >

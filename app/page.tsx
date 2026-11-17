@@ -3,8 +3,9 @@
 
 import { useState, useEffect } from 'react'; // React hooks for state and side effects
 import { useRouter } from 'next/navigation'; // Next.js router for navigation
-import { getCatalogFromCSV } from '@/app/data/catalog'; // Function to fetch catalog from CSV
+import { getCatalogFromCSV, getFeaturedFromCSV } from '@/app/data/catalog'; // Function to fetch catalog from CSV
 import { withBase } from '@/app/lib/paths';
+
 
 export default function Home() { 
   const [email, setEmail] = useState(''); 
@@ -18,17 +19,15 @@ export default function Home() {
   }, [router]);
 
 
-  const handleSubmit = async (e: React.FormEvent) => { // Handle the form submission when the user enters their email
+const handleSubmit = async (e: React.FormEvent) => { // Handle the form submission when the user enters their email
     e.preventDefault();
     if (!email) return;
 
     try {
-      // Fetch live catalog directly from the CSV parser API
+      // Fetch live catalog and featured items (falls back to 4 random items if featured.csv is missing)
       const fullCatalog = await getCatalogFromCSV();
-      
-      // Pick 4 random items
-      const shuffled = [...fullCatalog].sort(() => 0.5 - Math.random());
-      const featured = shuffled.slice(0, 4);
+      const featured = await getFeaturedFromCSV(fullCatalog);
+
       sessionStorage.setItem('featuredItems', JSON.stringify(featured)); // Store the featured items in session storage
       sessionStorage.setItem('userEmail', email); // Store the user's email in session storage
       window.dispatchEvent(new Event('user-auth-changed')); // Dispatch an event to notify other parts of the app that the user's authentication status has changed
