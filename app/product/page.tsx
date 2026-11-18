@@ -84,104 +84,130 @@ const handleLogout = (e: React.MouseEvent) => {
         />
       )}
 
-      {/* Sidebar */}
-      <aside
-        className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="p-4 relative border-b border-slate-100">
-          <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
-            Store Information
-          </h2>
-          <button
-            onClick={() => setIsSidebarOpen(false)}
-            className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
-            aria-label="Close Sidebar"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="p-3 space-y-3 box-border">
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
-            <p className="text-gray-500 text-[11px] font-semibold text-left">
-              Store Hours
-            </p>
-            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Mon – Sat: 11am – 8pm
-            </p>
-            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Sunday: 12pm – 6pm
-            </p>
-            <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
-              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.
-            </p>
-          </div>
-
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
-            <p className="text-gray-500 text-[11px] font-semibold text-left">
-              Contact Us
-            </p>
-            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Phone: (404) 633-4030
-            </p>
-            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Phone: (678) 903-3705
-            </p>
-            <p className="text-left">
-              <a
-                href="mailto:manager@drnos.com"
-                className="text-blue-600 text-[13px] font-medium break-all hover:underline hover:text-blue-600"
-              >
-                manager@drnos.com
-              </a>
-            </p>
-            <p className="text-left text-[12px] text-slate-500 font-normal">
-              3372 Canton Rd #104, Marietta GA 300066
-            </p>
-          </div>
-
-          <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
-            <p className="text-black text-[11px] font-bold text-center">
-              Online Deals
-            </p>
-            <p className="text-black text-[12px] font-medium text-center">
-              Current mailing and order discounts show here.
-            </p>
-          </div>
-
-          <CatalogLinks />
-
-          <div className="space-y-2 pt-2">
-            <button
-              onClick={() => {
-                router.push('/reoccurringOrder');
-                setIsSidebarOpen(false);
-              }}
-              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+       {/* Sidebar Overlay */}
+            {isSidebarOpen && (
+              <div
+                onClick={() => setIsSidebarOpen(false)}
+                className="fixed inset-0 bg-black/25 backdrop-blur-sm z-40 transition-all"
+              />
+            )}
+      
+            {/* Sidebar */}
+            <aside
+              className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
+                isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+              }`}
             >
-              Saved Orders
-            </button>
-
-            <button
-              onClick={() => {
-                setIsSidebarOpen(false);
-              }}
-              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
-            >
-              About the Dev Team
-            </button>
-
-            <button
-              onClick={handleLogout}
-              className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </aside>
+              <div className="p-4 relative border-b border-slate-100">
+                <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
+                  Store Information
+                </h2>
+                <button
+                  onClick={() => setIsSidebarOpen(false)}
+                  className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
+                  aria-label="Close Sidebar"
+                >
+                  ✕
+                </button>
+              </div>
+      
+              <div className="p-4 space-y-3">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+                  <p className="text-gray-500 text-[11px] font-semibold text-left">
+                    Store Hours
+                  </p>
+                  <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+                    Mon – Sat: 11am – 8pm
+                  </p>
+                  <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+                    Sunday: 12pm – 6pm
+                  </p>
+                  <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
+                    Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.
+                  </p>
+                </div>
+      
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+                  <p className="text-gray-500 text-[11px] font-semibold text-left">
+                    Contact Us
+                  </p>
+                  <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+                    Phone: (404) 633-4030
+                  </p>
+                  <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+                    Phone: (678) 903-3705
+                  </p>
+                  <p className="text-left">
+                    <a
+                      href="mailto:manager@drnos.com"
+                      className="text-blue-600 text-[13px] font-medium break-all hover:underline hover:text-blue-600"
+                    >
+                      manager@drnos.com
+                    </a>
+                  </p>
+                  <p className="text-left text-[12px] text-slate-500 font-normal">
+                    3372 Canton Rd #104, Marietta GA 300066
+                  </p>
+                </div>
+      
+                <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
+                  <p className="text-black text-[11px] font-bold text-center">
+                    Online Deals
+                  </p>
+                  <p className="text-black text-[12px] font-medium text-left">
+                    - Timely orders qualify for discount (see below)
+                  </p>
+                  <p className="text-black text-[12px] font-medium text-left">
+                    - There must be 15 items ordered in a month to qualify for a discount
+                  </p>
+                  <p className="text-black text-[12px] font-medium text-left">
+                    - Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
+                  </p>
+                  <p className="text-black text-[12px] font-medium text-left">
+                    - 10% discount: order must be paid in full by the 22nd of that order month.
+                  </p>
+                  <p className="text-black text-[12px] font-medium text-left">
+                    - 5% discount: order must be paid in full by the 15th of the following month.
+                  </p>
+                  <p className="text-black text-[12px] font-medium text-left">
+                    - No discount is offered on items ordered from the archived catalogs.
+                  </p>
+                </div>
+      
+                <CatalogLinks />
+      
+                <div className="space-y-2 pt-2">
+                  {/* Saved Orders button in side panel (names do not match currently) */}
+                  <button
+                    onClick={() => {
+                      router.push('/reoccurringOrder');
+                      setIsSidebarOpen(false);
+                    }}
+                    className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+                  >
+                    Saved Orders
+                  </button>
+      
+                  {/* not live on any page */}
+                  <button
+                    onClick={() => {
+                      setIsSidebarOpen(false);
+                      console.log('Dev Team clicked');
+                    }}
+                    className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+                  >
+                    About the Dev Team
+                  </button>
+      
+                  <button
+                    onClick={handleLogout}
+                    className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            </aside>
 
       {/* Header */}
       <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">

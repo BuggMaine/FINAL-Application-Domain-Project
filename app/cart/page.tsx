@@ -104,7 +104,7 @@ const handleLogout = (e: React.MouseEvent) => {
           </button>
         </div>
 
-        <div className="p-3 space-y-3 box-border">
+        <div className="p-4 space-y-3">
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <p className="text-gray-500 text-[11px] font-semibold text-left">
               Store Hours
@@ -116,7 +116,8 @@ const handleLogout = (e: React.MouseEvent) => {
               Sunday: 12pm – 6pm
             </p>
             <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
-              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.</p>
+              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.
+            </p>
           </div>
 
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
@@ -142,12 +143,27 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
-          <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+          <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
             <p className="text-black text-[11px] font-bold text-center">
               Online Deals
             </p>
-            <p className="text-black text-[12px] font-medium text-center">
-              Current mailing and order discounts show here.
+            <p className="text-black text-[12px] font-medium text-left">
+              - Timely orders qualify for discount (see below)
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+              - There must be 15 items ordered in a month to qualify for a discount
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+              - Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+              - 10% discount: order must be paid in full by the 22nd of that order month.
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+              - 5% discount: order must be paid in full by the 15th of the following month.
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+              - No discount is offered on items ordered from the archived catalogs.
             </p>
           </div>
 
@@ -155,15 +171,15 @@ const handleLogout = (e: React.MouseEvent) => {
 
           <div className="space-y-2 pt-2">
             {/* Saved Orders button in side panel (names do not match currently) */}
-<button
-  onClick={() => {
-    router.push('/reoccurringOrder');
-    setIsSidebarOpen(false);
-  }}
-  className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
->
-  Saved Orders
-</button>
+            <button
+              onClick={() => {
+                router.push('/reoccurringOrder');
+                setIsSidebarOpen(false);
+              }}
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+            >
+              Saved Orders
+            </button>
 
             {/* not live on any page */}
             <button
