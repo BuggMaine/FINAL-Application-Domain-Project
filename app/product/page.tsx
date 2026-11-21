@@ -191,6 +191,7 @@ const handleLogout = (e: React.MouseEvent) => {
                   {/* not live on any page */}
                   <button
                     onClick={() => {
+                       router.push('/aboutTheDevs');
                       setIsSidebarOpen(false);
                       console.log('Dev Team clicked');
                     }}
