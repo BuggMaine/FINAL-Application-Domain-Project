@@ -21,6 +21,7 @@ export interface Product {
   price: number;
   coverImage?: string;
   catalog?: string; // which catalog file this row came from (so an order can be checked against the right month)
+  featured: boolean;
 }
 
 // Column positions in Buck's CSV (there is no header row). If the export layout changes, edit only this list.
@@ -37,11 +38,23 @@ const COL = {
   description: 8,
   price: 9, // a number, "PI" (price inquiry) or empty. PI and empty become price 0.
   image: 10, // looks like: <img src=%%%https://.../cover.jpg%%%>
+  featured: 11, // looks for a marked X to determine if it can be shown in Featured Items
 };
 
 const CATALOG_KEY = 'drnos_catalog';
 const VALID_NAME = /^[A-Za-z0-9_-]{1,60}$/;
-const DEFAULT_CATALOG = process.env.NEXT_PUBLIC_DEFAULT_CATALOG || 'KSU_Nov26';
+const DEFAULT_CATALOG = process.env.NEXT_PUBLIC_DEFAULT_CATALOG || 'NOV26';
+
+function extractCoverImage(rawCell?: string): string | undefined {
+  if (!rawCell) return undefined;
+
+  // Match src=%%%...%%% (with optional quotes) or fall back to a direct http(s) URL in the cell
+  const tagMatch = rawCell.match(/src=["']?%%%([^%"']+)%%%["']?/i);
+  const candidate = (tagMatch?.[1] ?? rawCell.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? '').trim();
+
+  if (!candidate) return undefined;
+  return candidate.replace(/^http:\/\//i, 'https://'); // an https page cannot show http images
+}
 
 // Turns one CSV row into a Product. Rows without a SKU or title are skipped (returns null).
 function toProduct(row: string[]): Product | null {
@@ -49,7 +62,8 @@ function toProduct(row: string[]): Product | null {
   const title = (row[COL.title] ?? '').trim();
   if (!id || !title) return null;
   const price = parseFloat(row[COL.price]);
-  const image = (row[COL.image] ?? '').match(/src=%%%(.*?)%%%/);
+  const coverImage = extractCoverImage(row[COL.image]);
+  const featuredFlag = (row[COL.featured] ?? '').trim().toUpperCase() === 'X';
   return {
     id,
     issue: parseInt(row[COL.issue], 10) || 0,
@@ -61,7 +75,8 @@ function toProduct(row: string[]): Product | null {
     publisher: row[COL.publisher] || 'Unknown Publisher',
     description: row[COL.description] || 'No description available.',
     price: Number.isFinite(price) && price > 0 ? price : 0,
-    coverImage: image ? image[1].replace(/^http:\/\//, 'https://') : undefined, // an https page cannot show http images
+    coverImage,
+    featured: featuredFlag,
   };
 }
 
@@ -183,32 +198,22 @@ async function loadCatalog(name: string): Promise<Product[]> {
   }
 }
 
-// Loads featured.csv live from the server every time using BASE_PATH so edits show up instantly.
-// Only the SKU (first column) of each row is used: the item itself is taken from the catalog being shown,
-// so a featured item always has the right price and can always be ordered from that catalog.
-// If featured.csv is missing, empty, or none of its SKUs are in this catalog, 4 random items of the catalog are shown.
+// Pulls featured items directly from the active catalog CSV using rows marked with "X"
+// in COL.featured. Randomly selects up to 4 marked items (falling back to 4 random items
+// from the full catalog if none are marked with "X").
 export async function getFeaturedFromCSV(fallbackCatalog?: Product[]): Promise<Product[]> {
   const catalog = fallbackCatalog ?? (await getCatalogFromCSV());
-  const skus = new Set<string>();
-  try {
-    const res = await fetch(`${BASE_PATH}/featured.csv?t=` + Date.now(), { cache: 'no-store' });
-    if (res.ok) {
-      const text = await res.text();
-      // Guard against accidentally parsing HTML if the file isn't found
-      if (!text.trim().startsWith('<!DOCTYPE') && !text.trim().startsWith('<html')) {
-        const parsed = Papa.parse<string[]>(text, { header: false, skipEmptyLines: true });
-        for (const row of parsed.data) {
-          const sku = (row[COL.sku] ?? '').trim();
-          if (sku) skus.add(sku);
-        }
-      }
-    }
-  } catch (error) {
-    console.error('Featured load error:', error);
+  const flagged = catalog.filter((p) => p.featured);
+
+  // Use only items marked with "X" when present; otherwise fall back to the active catalog
+  const pool = flagged.length > 0 ? flagged : catalog;
+
+  // Fisher-Yates shuffle for an unbiased random order, then take 4
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
 
-  const picked = catalog.filter((p) => skus.has(p.id));
-  const pool = picked.length > 0 ? picked : catalog;
-  const shuffled = [...pool].sort(() => 0.5 - Math.random());
   return shuffled.slice(0, 4);
 }

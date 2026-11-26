@@ -76,12 +76,9 @@ export default function AboutDevsPage() {
             <p className="text-gray-500 text-[11px] font-semibold text-left">
               Contact Us
             </p>
-            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Phone: (404) 633-4030
-            </p>
-            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Phone: (678) 903-3705
-            </p>
+                 <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+                   Phone: (770)-422-4642
+                 </p>
             <p className="text-left">
               <a
                 href="mailto:manager@drnos.com"
@@ -95,7 +92,7 @@ export default function AboutDevsPage() {
             </p>
           </div>
 
-          <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
+          <div className="bg-yellow-300 border border-amber-300 p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
             <p className="text-black text-[11px] font-bold text-center">
               Online Deals
             </p>
@@ -121,7 +118,7 @@ export default function AboutDevsPage() {
 
           <CatalogLinks />
 
-          <div className="space-y-2 pt-2">
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <button
               onClick={() => {
                 router.push('/reoccurringOrder');

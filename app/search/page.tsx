@@ -8,8 +8,10 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
-import { useApp } from '@/app/context/AppContext';
+import { useApp, isPI, formatPiTitle } from '@/app/context/AppContext';
 import { withBase } from '@/app/lib/paths';
+
+type PiCapableProduct = Product & { pi?: boolean };
 
 // ---------------------------------------------------------------------------
 // Search filters
@@ -37,16 +39,16 @@ const SORTS = [
 // The catalog route fills blank cells with "Unknown Author", "Unknown Type" and so on.
 // Treat those as empty so they are not searched, counted or shown.
 const clean = (value?: string) => (!value || value.startsWith('Unknown ') ? '' : value);
-const categoryOf = (item: Product) => clean(item.type) || 'Other';
-const publisherOf = (item: Product) => clean(item.publisher);
-const isPriceInquiry = (item: Product) => !(Number(item.price) > 0);
+const categoryOf = (item: PiCapableProduct) => clean(item.type) || 'Other';
+const publisherOf = (item: PiCapableProduct) => clean(item.publisher);
+const isPriceInquiry = (item: PiCapableProduct) => isPI(item.price, item.pi);
 
 // "Spider-Man", "spider man" and "SPIDERMAN" should all find the same books.
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 type FacetKey = 'cat' | 'pub';
 
-function countBy(items: Product[], keyOf: (item: Product) => string) {
+function countBy(items: PiCapableProduct[], keyOf: (item: PiCapableProduct) => string) {
   const counts = new Map<string, number>();
   for (const item of items) {
     const key = keyOf(item);
@@ -59,10 +61,10 @@ function SearchContent() {
   const searchParams = useSearchParams(); // Get the current search parameters from the URL
   const router = useRouter(); // Get the router for programmatic navigation
   const query = searchParams.get('q') || ''; // Get the search query from the URL
-  
+
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); //side bar state
   const [searchQuery, setSearchQuery] = useState(query); // Sync search input with current query
-  const [catalog, setCatalog] = useState<Product[]>([]); // Store the catalog data
+  const [catalog, setCatalog] = useState<PiCapableProduct[]>([]); // Store the catalog data
   const [loading, setLoading] = useState(true); // Track loading state
   const { itemCount, totalQty, piQty, total } = useApp(); // Get cart state and actions from the app context
 
@@ -104,11 +106,11 @@ function SearchContent() {
   }, []);
 
   //Logout event handler. Clears session data and redirects to the login page.
-const handleLogout = (e: React.MouseEvent) => {
-  e.preventDefault();
-  sessionStorage.clear(); // Clears userEmail and all tab session data
-  window.location.href = withBase('/'); // Forces a full reload back to the login page
-};
+  const handleLogout = (e: React.MouseEvent) => {
+    e.preventDefault();
+    sessionStorage.clear(); // Clears userEmail and all tab session data
+    window.location.href = withBase('/'); // Forces a full reload back to the login page
+  };
 
   // Search form submission handler. Redirects to the search page with the query.
   const handleSearchSubmit = (e: React.FormEvent) => { // Handle search form submission
@@ -124,7 +126,7 @@ const handleLogout = (e: React.MouseEvent) => {
     const terms = normQuery ? normQuery.split(' ') : [];
     const band = PRICE_BANDS.find((b) => b.key === priceBand);
 
-    const scored: { item: Product; score: number }[] = [];
+    const scored: { item: PiCapableProduct; score: number }[] = [];
     for (const item of catalog) {
       const title = normalize(item.title || '');
       const haystack = normalize(
@@ -146,23 +148,24 @@ const handleLogout = (e: React.MouseEvent) => {
     }
     const matches = scored.map((s) => s.item);
 
-
     // Does an item pass the chosen filters? "skip" leaves one out so its own menu can show the other choices.
-    const passes = (item: Product, skip?: FacetKey) => {
+    const passes = (item: PiCapableProduct, skip?: FacetKey) => {
       if (skip !== 'cat' && cat && categoryOf(item) !== cat) return false;
       if (skip !== 'pub' && pub && publisherOf(item) !== pub) return false;
       if (band && !(Number(item.price) >= band.min && Number(item.price) < band.max)) return false;
       if (hidePI && isPriceInquiry(item)) return false;
       return true;
     };
- // Comparison functions for sorting products by title and price.
-    const byTitle = (a: Product, b: Product) =>
+
+    // Comparison functions for sorting products by title and price.
+    const byTitle = (a: PiCapableProduct, b: PiCapableProduct) =>
       (a.title || '').localeCompare(b.title || '', undefined, { numeric: true, sensitivity: 'base' });
-    const byPrice = (dir: 1 | -1) => (a: Product, b: Product) => {
+    const byPrice = (dir: 1 | -1) => (a: PiCapableProduct, b: PiCapableProduct) => {
       // price inquiries (no price) always go last
       if (isPriceInquiry(a) !== isPriceInquiry(b)) return isPriceInquiry(a) ? 1 : -1;
       return dir * (Number(a.price) - Number(b.price)) || byTitle(a, b);
     };
+
     // Filter and sort the matching products.
     const filtered = scored.filter((s) => passes(s.item));
     if (sort === 'title') filtered.sort((a, b) => byTitle(a.item, b.item));
@@ -199,10 +202,9 @@ const handleLogout = (e: React.MouseEvent) => {
     );
   }
 
-  //Design assets of search page including the background, colors, buttons, headers, subtext, and others
+  // Design assets of search page including the background, colors, buttons, headers, subtext, and others
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      
       {/* Sidebar Overlay */}
       {isSidebarOpen && (
         <div
@@ -211,131 +213,120 @@ const handleLogout = (e: React.MouseEvent) => {
         />
       )}
 
-     {/* Sidebar Overlay */}
-          {isSidebarOpen && (
-            <div
-              onClick={() => setIsSidebarOpen(false)}
-              className="fixed inset-0 bg-black/25 backdrop-blur-sm z-40 transition-all"
-            />
-          )}
-    
-          {/* Sidebar */}
-          <aside
-            className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
-              isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-            }`}
+      {/* Sidebar */}
+      <aside
+        className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="p-4 relative border-b border-slate-100">
+          <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
+            Store Information
+          </h2>
+          <button
+            onClick={() => setIsSidebarOpen(false)}
+            className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
+            aria-label="Close Sidebar"
           >
-            <div className="p-4 relative border-b border-slate-100">
-              <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
-                Store Information
-              </h2>
-              <button
-                onClick={() => setIsSidebarOpen(false)}
-                className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
-                aria-label="Close Sidebar"
+            ✕
+          </button>
+        </div>
+
+        <div className="p-4 space-y-3">
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            <p className="text-gray-500 text-[11px] font-semibold text-left">
+              Store Hours
+            </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Mon – Sat: 11am – 8pm
+            </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Sunday: 12pm – 6pm
+            </p>
+            <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
+              Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.
+            </p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            <p className="text-gray-500 text-[11px] font-semibold text-left">
+              Contact Us
+            </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Phone: (770)-422-4642
+            </p>
+            <p className="text-left">
+              <a
+                href="mailto:manager@drnos.com"
+                className="text-blue-600 text-[13px] font-medium break-all hover:underline hover:text-blue-600"
               >
-                ✕
-              </button>
-            </div>
-    
-            <div className="p-4 space-y-3">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
-                <p className="text-gray-500 text-[11px] font-semibold text-left">
-                  Store Hours
-                </p>
-                <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-                  Mon – Sat: 11am – 8pm
-                </p>
-                <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-                  Sunday: 12pm – 6pm
-                </p>
-                <p className="text-gray-500 text-[10px] text-slate-500 font-normal">
-                  Open 363 days a year. Closed Thanksgiving and Christmas. Curbside pick-up available.
-                </p>
-              </div>
-    
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
-                <p className="text-gray-500 text-[11px] font-semibold text-left">
-                  Contact Us
-                </p>
-                <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-                  Phone: (404) 633-4030
-                </p>
-                <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-                  Phone: (678) 903-3705
-                </p>
-                <p className="text-left">
-                  <a
-                    href="mailto:manager@drnos.com"
-                    className="text-blue-600 text-[13px] font-medium break-all hover:underline hover:text-blue-600"
-                  >
-                    manager@drnos.com
-                  </a>
-                </p>
-                <p className="text-left text-[12px] text-slate-500 font-normal">
-                  3372 Canton Rd #104, Marietta GA 300066
-                </p>
-              </div>
-    
-              <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
-                <p className="text-black text-[11px] font-bold text-center">
-                  Online Deals
-                </p>
-                <p className="text-black text-[12px] font-medium text-left">
-                  - Timely orders qualify for discount (see below)
-                </p>
-                <p className="text-black text-[12px] font-medium text-left">
-                  - There must be 15 items ordered in a month to qualify for a discount
-                </p>
-                <p className="text-black text-[12px] font-medium text-left">
-                  - Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
-                </p>
-                <p className="text-black text-[12px] font-medium text-left">
-                  - 10% discount: order must be paid in full by the 22nd of that order month.
-                </p>
-                <p className="text-black text-[12px] font-medium text-left">
-                  - 5% discount: order must be paid in full by the 15th of the following month.
-                </p>
-                <p className="text-black text-[12px] font-medium text-left">
-                  - No discount is offered on items ordered from the archived catalogs.
-                </p>
-              </div>
-    
-              <CatalogLinks />
-    
-              <div className="space-y-2 pt-2">
-                {/* Saved Orders button in side panel (names do not match currently) */}
-                <button
-                  onClick={() => {
-                    router.push('/reoccurringOrder');
-                    setIsSidebarOpen(false);
-                  }}
-                  className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
-                >
-                  Saved Orders
-                </button>
-    
-                {/* not live on any page */}
-                <button
-                  onClick={() => {
-                     router.push('/aboutTheDevs');
-                    setIsSidebarOpen(false);
-                    console.log('Dev Team clicked');
-                  }}
-                  className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
-                >
-                  About the Dev Team
-                </button>
-    
-                <button
-                  onClick={handleLogout}
-                  className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
-                >
-                  Sign Out
-                </button>
-              </div>
-            </div>
-          </aside>
+                manager@drnos.com
+              </a>
+            </p>
+            <p className="text-left text-[12px] text-slate-500 font-normal">
+              3372 Canton Rd #104, Marietta GA 300066
+            </p>
+          </div>
+
+          <div className="bg-yellow-300 border border-amber-300 p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
+            <p className="text-black text-[11px] font-bold text-center">
+              Online Deals
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+- Timely orders qualify for discount (see below)
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+- There must be 15 items ordered in a month to qualify for a discount
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+- Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+- 10% discount: order must be paid in full by the 22nd of that order month.
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+- 5% discount: order must be paid in full by the 15th of the following month.
+            </p>
+            <p className="text-black text-[12px] font-medium text-left">
+- No discount is offered on items ordered from the archived catalogs.
+            </p>
+          </div>
+
+          <CatalogLinks />
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            {/* Saved Orders button in side panel (names do not match currently) */}
+            <button
+              onClick={() => {
+                router.push('/reoccurringOrder');
+                setIsSidebarOpen(false);
+              }}
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+            >
+              Saved Orders
+            </button>
+
+            {/* not live on any page */}
+            <button
+              onClick={() => {
+                router.push('/aboutTheDevs');
+                setIsSidebarOpen(false);
+                console.log('Dev Team clicked');
+              }}
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+            >
+              About the Dev Team
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </aside>
 
       {/* Header */}
       <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
@@ -350,6 +341,7 @@ const handleLogout = (e: React.MouseEvent) => {
 
           <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
             <a href={withBase('/mainMenu')}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
             </a>
           </h1>
@@ -410,7 +402,7 @@ const handleLogout = (e: React.MouseEvent) => {
           </button>
         </div>
 
-        <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for "{query}"</h1>
+        <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for &ldquo;{query}&rdquo;</h1>
         <p className="text-xs text-slate-800">Found {filteredProducts.length} items</p>
 
         {/* Filter and sort controls */}
@@ -556,30 +548,65 @@ const handleLogout = (e: React.MouseEvent) => {
 
         {/* Item Listings Grid */}
         <div className="grid grid-cols-1 gap-4">
-          {filteredProducts.slice(0, visibleCount).map((item, index) => (
-            <div
-              key={`${item.id}-${index}`}
-              onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`)}
-              className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between box-border"
-            >
-              <div className="space-y-1 text-left">
-                <p className="text-[#1b2a4a] text-sm font-semibold">{item.title}</p>
-                <p className="text-slate-500 text-xs font-normal">by {clean(item.author) || 'Unknown'}</p>
-                {publisherOf(item) && (
-                  <p className="text-slate-400 text-[11px] font-normal">{publisherOf(item)}</p>
-                )}
-                {isPriceInquiry(item) ? (
-                  <p className="text-amber-600 font-semibold text-xs">Price to be confirmed</p>
-                ) : (
-                  <p className="text-emerald-600 font-bold text-base">
-                    ${Number(item.price).toFixed(2)}
-                  </p>
-                )}
-              </div>
+          {filteredProducts.slice(0, visibleCount).map((item, index) => {
+            const itemIsPi = isPriceInquiry(item);
+            const itemIsFeatured = Boolean(item.featured);
+            const cardStyle =
+              itemIsFeatured && itemIsPi
+                ? 'bg-amber-50/80 border-2 border-orange-500 ring-2 ring-amber-300 hover:border-orange-600'
+                : itemIsFeatured
+                  ? 'bg-amber-50/70 border-2 border-amber-400 hover:border-amber-500'
+                  : itemIsPi
+                    ? 'bg-orange-50/40 border-2 border-orange-400 hover:border-orange-500'
+                    : 'bg-white border border-slate-200 hover:border-slate-300';
 
-              <AddToOrder product={item} />
-            </div>
-          ))}
+            return (
+              <div
+                key={`${item.id}-${index}`}
+                onClick={() =>
+                  router.push(
+                    `/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`
+                  )
+                }
+                className={`rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 box-border ${cardStyle}`}
+              >
+                <div className="space-y-1 text-left">
+                  {(itemIsFeatured || itemIsPi) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {itemIsFeatured && (
+                        <span className="inline-flex items-center gap-1 bg-amber-300 text-[#1b2a4a] text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <span>★</span> Featured
+                        </span>
+                      )}
+                      {itemIsPi && (
+                        <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 border border-orange-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                         ✱ PI Item
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-[#1b2a4a] text-sm font-semibold">
+                    {formatPiTitle(item.title, itemIsPi)}
+                  </p>
+                  <p className="text-slate-500 text-xs font-normal">by {clean(item.author) || 'Unknown'}</p>
+                  {publisherOf(item) && (
+                    <p className="text-slate-400 text-[11px] font-normal">{publisherOf(item)}</p>
+                  )}
+                  <p
+                    className={
+                      itemIsPi
+                        ? 'text-orange-600 font-bold text-base'
+                        : 'text-emerald-600 font-bold text-base'
+                    }
+                  >
+                    {itemIsPi ? 'Price to be confirmed' : `$${Number(item.price).toFixed(2)}`}
+                  </p>
+                </div>
+
+                <AddToOrder product={item} />
+              </div>
+            );
+          })}
         </div>
 
         {filteredProducts.length > visibleCount && (
@@ -600,8 +627,8 @@ const handleLogout = (e: React.MouseEvent) => {
                 Clear filters
               </button>
             )}
-            <button 
-              onClick={() => router.push('/mainMenu')} 
+            <button
+              onClick={() => router.push('/mainMenu')}
               className="text-xs text-blue-600 underline font-medium"
             >
               Return to Main Menu

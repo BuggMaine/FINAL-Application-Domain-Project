@@ -5,14 +5,29 @@ import CatalogLinks from '@/app/components/CatalogLinks';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp, isPI, lineTotal } from '@/app/context/AppContext';
+import { useApp, isPI, lineTotal, formatPiTitle, CartItem } from '@/app/context/AppContext';
 import { OrderReceipt, submitOrder } from '@/app/lib/api';
 import { withBase } from '@/app/lib/paths';
 import { getCatalogName } from '@/app/data/catalog';
 
+type CheckoutCartItem = CartItem & { recurring?: boolean };
+
 export default function CartPage() {
   const router = useRouter(); // Router for navigation
-  const { ready, cart, setQuantity, removeFromCart, clearCart, total, itemCount, totalQty, saveCartAsReoccurring, addSentOrder, setRecurring, addRecurringSeries, noteIssuesOrdered, orderNote, setOrderNote } = useApp(); // App context for cart state and actions
+  const {
+    ready,
+    cart,
+    updateQuantity,
+    removeFromCart,
+    clearCart,
+    total,
+    saveCartAsReoccurring,
+    recordSentOrder,
+    addRecurringSeries,
+    orderNote,
+    setOrderNote,
+  } = useApp(); // App context for cart state and actions
+  const [recurringById, setRecurringById] = useState<Record<string, boolean>>({});
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
   const [searchQuery, setSearchQuery] = useState(''); // Search query state
   // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
@@ -22,23 +37,59 @@ export default function CartPage() {
   const [error, setError] = useState(''); // Error state
   const [done, setDone] = useState<OrderReceipt | null>(null); // Order receipt state
 
+  const items: CheckoutCartItem[] = cart.map((item) => ({
+    ...item,
+    recurring: Boolean(recurringById[item.id]),
+  }));
+
+  const setRecurring = (id: string, checked: boolean) => {
+    setRecurringById((prev) => ({ ...prev, [id]: checked }));
+  };
+
   // Complete the order
   const complete = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
-      const receipt = await submitOrder(email.trim(), name.trim(), cart.map((l) => ({ id: l.id, quantity: l.quantity, ...(l.recurring ? { recurring: true } : {}), ...(l.catalog ? { catalog: l.catalog } : {}) })), orderNote.trim());
-      addSentOrder({
+      const trimmedEmail = email.trim();
+      const trimmedName = name.trim();
+      const catalog = await getCatalogName();
+      const receipt = await submitOrder(
+        trimmedEmail,
+        trimmedName,
+        items.map((l) => ({
+          id: l.id,
+          quantity: l.quantity,
+          ...(l.recurring ? { recurring: true } : {}),
+          ...(l.catalog ? { catalog: l.catalog } : {}),
+        })),
+        orderNote.trim()
+      );
+      recordSentOrder({
         reference: receipt.reference,
         placedAt: new Date().toISOString(),
-        catalog: await getCatalogName(),
-        email: email.trim(),
-        name: name.trim(),
-        items: receipt.items.map((i) => ({ id: i.id, title: i.title, quantity: i.quantity, unit_price: i.unit_price, catalog: cart.find((l) => l.id === i.id)?.catalog })),
+        catalog,
+        email: trimmedEmail,
+        name: trimmedName,
+        items: receipt.items.map((i) => ({
+          id: i.id,
+          title: i.title,
+          quantity: i.quantity,
+          unit_price: i.unit_price,
+        })),
       });
-      addRecurringSeries(receipt.recurring ?? [], email.trim(), name.trim());
-      noteIssuesOrdered(cart);
+      if (Array.isArray(receipt.recurring)) {
+        for (const r of receipt.recurring) {
+          addRecurringSeries({
+            keyword: r.series,
+            lastIssue: r.last_issue,
+            email: trimmedEmail,
+            name: trimmedName,
+          });
+        }
+      }
+      setRecurringById({});
       clearCart();
       setEmail('');
       setDone(receipt);
@@ -50,11 +101,11 @@ export default function CartPage() {
   };
 
   // Handle logout
-const handleLogout = (e: React.MouseEvent) => {
-  e.preventDefault();
-  sessionStorage.clear(); // Clears userEmail and all tab session data
-  window.location.href = withBase('/'); // Forces a full reload back to the login page
-};
+  const handleLogout = (e: React.MouseEvent) => {
+    e.preventDefault();
+    sessionStorage.clear(); // Clears userEmail and all tab session data
+    window.location.href = withBase('/'); // Forces a full reload back to the login page
+  };
 
   // Handle search submission
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -76,7 +127,6 @@ const handleLogout = (e: React.MouseEvent) => {
 
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      
       {/* Sidebar Overlay */}
       {isSidebarOpen && (
         <div
@@ -125,10 +175,7 @@ const handleLogout = (e: React.MouseEvent) => {
               Contact Us
             </p>
             <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Phone: (404) 633-4030
-            </p>
-            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-              Phone: (678) 903-3705
+              Phone: (770)-422-4642
             </p>
             <p className="text-left">
               <a
@@ -143,7 +190,7 @@ const handleLogout = (e: React.MouseEvent) => {
             </p>
           </div>
 
-          <div className="bg-yellow-300 border border-amber-300 rounded-2xl p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
+          <div className="bg-yellow-300 border border-amber-300 p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
             <p className="text-black text-[11px] font-bold text-center">
               Online Deals
             </p>
@@ -169,8 +216,7 @@ const handleLogout = (e: React.MouseEvent) => {
 
           <CatalogLinks />
 
-          <div className="space-y-2 pt-2">
-            {/* Saved Orders button in side panel (names do not match currently) */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <button
               onClick={() => {
                 router.push('/reoccurringOrder');
@@ -181,11 +227,10 @@ const handleLogout = (e: React.MouseEvent) => {
               Saved Orders
             </button>
 
-            {/* not live on any page */}
             <button
               onClick={() => {
                 setIsSidebarOpen(false);
-                 router.push('/aboutTheDevs');
+                router.push('/aboutTheDevs');
                 console.log('Dev Team clicked');
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
@@ -214,8 +259,8 @@ const handleLogout = (e: React.MouseEvent) => {
             ☰
           </button>
 
-          <button 
-            onClick={() => router.push('/mainMenu')} 
+          <button
+            onClick={() => router.push('/mainMenu')}
             className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap focus:outline-none cursor-pointer"
             aria-label="Back to Main Menu"
           >
@@ -270,43 +315,101 @@ const handleLogout = (e: React.MouseEvent) => {
         ) : (
           <>
             <h2 className="text-2xl font-bold text-[#1b2a4a] text-center">Your Cart</h2>
-            
-            {ready && cart.length === 0 && (
+
+            {ready && items.length === 0 && (
               <div className="bg-white text-[#1b2a4a] text-center font-bold rounded-full shadow-md py-3 px-6">
                 Your cart is empty.
               </div>
             )}
 
-            {cart.map((line) => (
-              <div key={line.id} className="bg-white rounded-2xl p-3 shadow-sm space-y-1">
-                <button
-                  type="button"
-                  onClick={() => router.push(`/product?id=${encodeURIComponent(line.id)}${line.catalog ? `&catalog=${encodeURIComponent(line.catalog)}` : ''}`)}
-                  className="text-left font-semibold hover:underline cursor-pointer focus:outline-none block w-full"
-                >
-                  <p className="text-[#1b2a4a] text-sm break-words">{line.title}</p>
-                </button>
-                <p className="text-emerald-600 text-sm font-bold">
-                  {isPI(line.price) ? 'Price to be confirmed' : `$${lineTotal(line.price, line.quantity).toFixed(2)}`}
-                  {!isPI(line.price) && line.quantity > 1 && <span className="text-slate-500 text-xs font-normal"> (${line.price.toFixed(2)} each)</span>}
-                </p>
-                <div className="flex items-center gap-2">
-                  <button aria-label="Decrease quantity" onClick={() => setQuantity(line.id, line.quantity - 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">−</button>
-                  <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>
-                  <button aria-label="Increase quantity" onClick={() => setQuantity(line.id, line.quantity + 1)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold">+</button>
-                  <button onClick={() => removeFromCart(line.id)} className="ml-auto text-xs text-red-600 font-semibold underline">Remove</button>
-                </div>
-                {/* Recurring option: only for an item that belongs to a numbered series (Title Keyword + issue number) */}
-                {line.keyword && (line.issue ?? 0) > 0 && (
-                  <label className="flex items-start gap-2 pt-1 text-xs text-[#1b2a4a] cursor-pointer">
-                    <input type="checkbox" className="mt-0.5" checked={!!line.recurring} onChange={(e) => setRecurring(line.id, e.target.checked)} />
-                    <span>Also set aside every new issue of <span className="font-bold">{line.keyword}</span> for me (recurring order)</span>
-                  </label>
-                )}
-              </div>
-            ))}
+            {items.map((line) => {
+              const itemIsPi = isPI(line.price, line.pi);
+              return (
+                <div key={line.id} className="bg-white rounded-2xl p-3 shadow-sm space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        router.push(
+                          `/product?id=${encodeURIComponent(line.id)}${line.catalog ? `&catalog=${encodeURIComponent(line.catalog)}` : ''}`
+                        )
+                      }
+                      className="text-left font-semibold hover:underline cursor-pointer focus:outline-none block"
+                    >
+                      <p className="text-[#1b2a4a] text-sm break-words">
+                        {formatPiTitle(line.title, itemIsPi)}
+                      </p>
+                    </button>
 
-            {cart.length > 0 && (
+                    {itemIsPi && (
+                      <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-800 border border-orange-300">
+                        PI Item
+                      </span>
+                    )}
+                  </div>
+
+                  <p
+                    className={
+                      itemIsPi
+                        ? 'text-orange-600 text-sm font-bold'
+                        : 'text-emerald-600 text-sm font-bold'
+                    }
+                  >
+                    {itemIsPi
+                      ? 'Price to be confirmed'
+                      : `$${lineTotal(line.price, line.quantity, line.pi).toFixed(2)}`}
+                    {!itemIsPi && line.quantity > 1 && (
+                      <span className="text-slate-500 text-xs font-normal">
+                        {' '}
+                        (${line.price.toFixed(2)} each)
+                      </span>
+                    )}
+                  </p>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      aria-label="Decrease quantity"
+                      onClick={() => updateQuantity(line.id, line.quantity - 1)}
+                      className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold"
+                    >
+                      −
+                    </button>
+                    <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>
+                    <button
+                      aria-label="Increase quantity"
+                      onClick={() => updateQuantity(line.id, line.quantity + 1)}
+                      className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold"
+                    >
+                      +
+                    </button>
+                    <button
+                      onClick={() => removeFromCart(line.id)}
+                      className="ml-auto text-xs text-red-600 font-semibold underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  {/* Recurring option: only for an item that belongs to a numbered series (Title Keyword + issue number) */}
+                  {line.keyword && (line.issue ?? 0) > 0 && (
+                    <label className="flex items-start gap-2 pt-1 text-xs text-[#1b2a4a] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={!!line.recurring}
+                        onChange={(e) => setRecurring(line.id, e.target.checked)}
+                      />
+                      <span>
+                        Also set aside every new issue of{' '}
+                        <span className="font-bold">{line.keyword}</span> for me (recurring order)
+                      </span>
+                    </label>
+                  )}
+                </div>
+              );
+            })}
+
+            {items.length > 0 && (
               <form onSubmit={complete} className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
                 <div className="flex justify-between text-[#1b2a4a] font-bold">
                   <span>Total</span>
@@ -314,21 +417,50 @@ const handleLogout = (e: React.MouseEvent) => {
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="name" className="block text-xs font-semibold text-[#1b2a4a]">Your name (required)</label>
-                  <input id="name" type="text" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)}
-                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]" placeholder="Your name" />
+                  <label htmlFor="name" className="block text-xs font-semibold text-[#1b2a4a]">
+                    Your name (required)
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]"
+                    placeholder="Your name"
+                  />
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="email" className="block text-xs font-semibold text-[#1b2a4a]">Your email (required)</label>
-                  <input id="email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)}
-                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]" placeholder="name@email.com" />
+                  <label htmlFor="email" className="block text-xs font-semibold text-[#1b2a4a]">
+                    Your email (required)
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    autoComplete="off"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]"
+                    placeholder="name@email.com"
+                  />
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="note" className="block text-xs font-semibold text-[#1b2a4a]">Message to the shop (optional)</label>
-                  <textarea id="note" rows={3} maxLength={500} value={orderNote} onChange={(e) => setOrderNote(e.target.value)}
-                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a] text-sm" placeholder="Pickup time, variant preferences, questions..." />
+                  <label htmlFor="note" className="block text-xs font-semibold text-[#1b2a4a]">
+                    Message to the shop (optional)
+                  </label>
+                  <textarea
+                    id="note"
+                    rows={3}
+                    maxLength={500}
+                    value={orderNote}
+                    onChange={(e) => setOrderNote(e.target.value)}
+                    className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a] text-sm"
+                    placeholder="Pickup time, variant preferences, questions..."
+                  />
                   <p className="text-[11px] text-slate-400 text-right">{orderNote.length}/500</p>
                 </div>
 
@@ -337,27 +469,46 @@ const handleLogout = (e: React.MouseEvent) => {
                 </p>
 
                 {error && (
-                  <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>
+                  <p
+                    role="alert"
+                    className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2"
+                  >
+                    {error}
+                  </p>
                 )}
 
-                <button type="submit" disabled={busy} className="w-full bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-500 disabled:opacity-60">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-500 disabled:opacity-60"
+                >
                   {busy ? 'Placing your order...' : 'Complete Order'}
                 </button>
 
                 <p className="text-xs text-slate-500 text-center">OR</p>
 
-                <button type="button" onClick={() => { saveCartAsReoccurring(); alert('Your order has been saved to Reoccurring Orders (Check Side Panel)'); }} disabled={busy} className="w-full bg-amber-300 text-[#1b2a4a] font-bold py-2.5 rounded-xl hover:bg-amber-200 disabled:opacity-60">
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveCartAsReoccurring();
+                    alert('Your order has been saved to Reoccurring Orders (Check Side Panel)');
+                  }}
+                  disabled={busy}
+                  className="w-full bg-amber-300 text-[#1b2a4a] font-bold py-2.5 rounded-xl hover:bg-amber-200 disabled:opacity-60"
+                >
                   {busy ? 'Saving your order...' : 'Save Order'}
                 </button>
 
                 <p className="text-xs text-slate-500 text-center">
-                  Your order will be saved in "Saved Orders" on the side panel.
+                  Your order will be saved in &quot;Saved Orders&quot; on the side panel.
                 </p>
-
               </form>
             )}
 
-            <button onClick={() => router.push('/mainMenu')} className="mx-auto block text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition">
+            <button
+              onClick={() => router.push('/mainMenu')}
+              className="mx-auto block text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
+            >
               ← Back to Menu
             </button>
           </>

@@ -2,7 +2,6 @@
 // On Buck's website that is orders.php (the php folder), which sits next to the app.
 // It does not save anything. It checks the order and sends two emails.
 import { PHP_URL } from '@/app/lib/paths';
-import { getCatalogName } from '@/app/data/catalog';
 
 // Where orders are sent. For local development with the Node back end, set NEXT_PUBLIC_ORDER_URL (see .env.local.example).
 export const ORDER_URL = process.env.NEXT_PUBLIC_ORDER_URL || `${PHP_URL}/orders.php`;
@@ -41,6 +40,7 @@ export async function submitOrder(
 ): Promise<OrderReceipt> {
   let res: Response;
   try {
+    const { getCatalogName } = await import('@/app/data/catalog');
     const catalog = await getCatalogName(); // so prices are checked against the catalog the customer was looking at
     res = await fetch(ORDER_URL, {
       method: 'POST',

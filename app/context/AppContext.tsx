@@ -1,378 +1,549 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { orderTotal } from '@/app/lib/api';
-import { Product } from '../data/catalog';
-import { withBase } from '@/app/lib/paths';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 
-export interface CartLine {
+export interface ParsedPrice {
+  price: number;
+  pi: boolean;
+}
+
+export function parseSpreadsheetPrice(rawValue: unknown): ParsedPrice {
+  const raw = String(rawValue ?? '').trim();
+  if (!raw) {
+    return { price: 0, pi: false };
+  }
+
+  const hasPiToken = /\bPI\b/i.test(raw);
+  const numericMatch = raw.replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+  const parsedNumber = numericMatch ? Number(numericMatch[0]) : 0;
+  const price = Number.isFinite(parsedNumber) && parsedNumber > 0 ? parsedNumber : 0;
+
+  return {
+    price,
+    pi: hasPiToken,
+  };
+}
+
+export const isPI = (price: number | undefined | null, piFlag?: boolean): boolean =>
+  Boolean(piFlag) ||
+  price === undefined ||
+  price === null ||
+  Number.isNaN(Number(price)) ||
+  Number(price) <= 0;
+
+export const lineTotal = (
+  price: number | undefined | null,
+  quantity: number,
+  piFlag?: boolean
+): number => {
+  if (piFlag) return 0;
+  if (price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) <= 0) {
+    return 0;
+  }
+  return Number(price) * quantity;
+};
+
+export const formatPiTitle = (title: string, flaggedAsPi?: boolean): string => {
+  const clean = title.trim();
+  if (!flaggedAsPi) return clean;
+  return clean.endsWith('*') ? clean : `${clean}*`;
+};
+
+export interface CartItemInfo {
   id: string;
   title: string;
   price: number;
-  coverImage?: string | null;
-  quantity: number;
-  keyword?: string; // series name (Title Keyword column), for the recurring option
+  coverImage?: string;
+  keyword?: string;
   issue?: number;
-  catalog?: string; // catalog file the item came from (an order checks each item against its own catalog)
-  recurring?: boolean; // customer ticked "also order every new issue of this series"
+  catalog?: string;
+  featured?: boolean;
+  pi?: boolean;
 }
 
-// A saved item remembers how many the customer had in the cart (older saves have no quantity: treated as 1).
-export type SavedItem = Product & { quantity?: number };
+export interface CartItem extends CartItemInfo {
+  quantity: number;
+}
 
-// PI = price inquiry: the catalog has no price (stored as 0), the shop confirms it later.
-export const isPI = (price: number | null | undefined) => !(Number(price) > 0);
+export interface ReoccurringOrderItem extends CartItemInfo {
+  quantity?: number;
+  addedAt: string;
+}
 
-// Price of a whole line: unit price x quantity, worked out in cents so there are no rounding surprises.
-export const lineTotal = (price: number, quantity: number) => (Math.round(price * 100) * quantity) / 100;
-
-// A copy of an order that was sent, kept only in this browser so the customer can ask for an item to be removed.
 export interface SentOrderItem {
   id: string;
   title: string;
   quantity: number;
   unit_price: number | null;
-  catalog?: string;
   removalRequested?: boolean;
 }
+
 export interface SentOrder {
   reference: string;
-  placedAt: string; // ISO date
   catalog: string;
   email: string;
   name: string;
+  placedAt: string;
   items: SentOrderItem[];
 }
-const MAX_SENT_ORDERS = 20; // oldest are dropped
 
-type CartItemInfo = Omit<CartLine, 'quantity' | 'recurring'>;
-
-// A series the customer set up as a recurring order. The shop keeps the real list (in its email);
-// this copy, kept only in this browser, lets the customer see it and ask to stop it.
 export interface RecurringSeries {
   keyword: string;
   lastIssue: number;
-  startedOn: string; // YYYY-MM-DD
   email: string;
   name: string;
 }
-const MAX_RECURRING = 20;
 
-interface AppState {
+export type ItemStyleVariant = 'featured-pi' | 'featured' | 'pi' | 'standard';
+
+export function getItemStyleVariant(
+  featured?: boolean,
+  price?: number | undefined | null,
+  piFlag?: boolean
+): ItemStyleVariant {
+  const itemIsFeatured = Boolean(featured);
+  const itemIsPi = isPI(price, piFlag);
+  if (itemIsFeatured && itemIsPi) return 'featured-pi';
+  if (itemIsFeatured) return 'featured';
+  if (itemIsPi) return 'pi';
+  return 'standard';
+}
+
+export function getCardBorderClass(variant: ItemStyleVariant): string {
+  switch (variant) {
+    case 'featured-pi':
+      return 'border-2 border-orange-500 ring-2 ring-amber-300 bg-amber-50/40';
+    case 'featured':
+      return 'border-2 border-amber-400';
+    case 'pi':
+      return 'border-2 border-orange-400';
+    default:
+      return 'border border-slate-200';
+  }
+}
+
+interface PersistedState {
+  cart: CartItem[];
+  reoccurringOrders: ReoccurringOrderItem[];
+  sentOrders: SentOrder[];
+  recurringSeries: RecurringSeries[];
+  orderNote: string;
+}
+
+const EMPTY_PERSISTED: PersistedState = {
+  cart: [],
+  reoccurringOrders: [],
+  sentOrders: [],
+  recurringSeries: [],
+  orderNote: '',
+};
+
+const STORAGE_PREFIX = 'drnos_v1_';
+
+function storageKey(email: string): string {
+  return STORAGE_PREFIX + email.trim().toLowerCase();
+}
+
+function readPersisted(email: string | null): PersistedState {
+  if (!email || typeof window === 'undefined') return EMPTY_PERSISTED;
+  try {
+    const raw = sessionStorage.getItem(storageKey(email));
+    if (!raw) return EMPTY_PERSISTED;
+    const parsed = JSON.parse(raw);
+    return {
+      cart: Array.isArray(parsed.cart) ? parsed.cart : [],
+      reoccurringOrders: Array.isArray(parsed.reoccurringOrders) ? parsed.reoccurringOrders : [],
+      sentOrders: Array.isArray(parsed.sentOrders) ? parsed.sentOrders : [],
+      recurringSeries: Array.isArray(parsed.recurringSeries) ? parsed.recurringSeries : [],
+      orderNote: typeof parsed.orderNote === 'string' ? parsed.orderNote : '',
+    };
+  } catch {
+    return EMPTY_PERSISTED;
+  }
+}
+
+interface AppContextType {
+  userEmail: string | null;
   ready: boolean;
-  cart: CartLine[];
-  addToCart: (item: CartItemInfo, quantity?: number) => void;
-  setQuantity: (id: string, quantity: number) => void;
+  setUserEmail: (email: string | null) => void;
+  cart: CartItem[];
+  addToCart: (product: CartItemInfo, quantity?: number) => void;
   removeFromCart: (id: string) => void;
-  setRecurring: (id: string, on: boolean) => void;
-  orderNote: string; // the customer's optional message to the shop (shared by checkout and reorder)
-  setOrderNote: (note: string) => void;
+  updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
   resetCart: () => void;
+  reoccurringOrders: ReoccurringOrderItem[];
+  addReoccurringOrder: (item: CartItemInfo, quantity?: number) => void;
+  saveCartAsReoccurring: () => void;
+  removeReoccurringOrder: (id: string) => void;
+  clearReoccurringOrders: () => void;
+  sentOrders: SentOrder[];
+  recordSentOrder: (order: SentOrder) => void;
+  markRemovalRequested: (reference: string, itemIds: string[]) => void;
+  recurringSeries: RecurringSeries[];
+  addRecurringSeries: (series: RecurringSeries) => void;
+  removeRecurringSeries: (keywords: string[]) => void;
+  orderNote: string;
+  setOrderNote: (note: string) => void;
   itemCount: number;
   totalQty: number;
   piQty: number;
   total: number;
-  reoccurringOrders: SavedItem[];
-  saveCartAsReoccurring: () => void;
-  removeReoccurringOrder: (id: string) => void;
-  clearReoccurringOrders: () => void;
-  recurringSeries: RecurringSeries[];
-  addRecurringSeries: (series: { series: string; last_issue: number }[], email: string, name: string) => void;
-  noteIssuesOrdered: (lines: { keyword?: string; issue?: number }[]) => void;
-  removeRecurringSeries: (keywords: string[]) => void;
-  sentOrders: SentOrder[];
-  addSentOrder: (order: SentOrder) => void;
-  markRemovalRequested: (reference: string, itemIds: string[]) => void;
 }
 
-export const CART_KEY = 'drnos_cart';
-const MAX_QTY = 99;
-
-const Ctx = createContext<AppState | null>(null);
+const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [userEmail, setUserEmailState] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [reoccurringOrders, setReoccurringOrders] = useState<SavedItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [reoccurringOrders, setReoccurringOrders] = useState<ReoccurringOrderItem[]>([]);
   const [sentOrders, setSentOrders] = useState<SentOrder[]>([]);
   const [recurringSeries, setRecurringSeries] = useState<RecurringSeries[]>([]);
-  const [orderNote, setOrderNote] = useState('');
+  const [orderNote, setOrderNote] = useState<string>('');
+  const activeEmailRef = useRef<string | null>(null);
 
-  // Function to load recurring orders based on active session email
-  const loadUserOrders = () => {
-    const activeEmail = sessionStorage.getItem('userEmail');
-    if (activeEmail) {
-      try {
-        const saved = localStorage.getItem(`reoccurringOrders_${activeEmail}`);
-        setReoccurringOrders(saved ? JSON.parse(saved) : []);
-      } catch {
-        setReoccurringOrders([]);
-      }
-      try {
-        const sent = localStorage.getItem(`sentOrders_${activeEmail}`);
-        setSentOrders(sent ? JSON.parse(sent) : []);
-      } catch {
-        setSentOrders([]);
-      }
-      try {
-        const rec = localStorage.getItem(`recurringSeries_${activeEmail}`);
-        setRecurringSeries(rec ? JSON.parse(rec) : []);
-      } catch {
-        setRecurringSeries([]);
-      }
-    } else {
-      setReoccurringOrders([]);
-      setSentOrders([]);
-      setRecurringSeries([]);
-    }
-  };
-
-  // Load cart and listen for user login/logout events on mount
-  useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect */
-    try {
-      const raw = sessionStorage.getItem(CART_KEY);
-      if (raw) setCart(JSON.parse(raw));
-    } catch { /* ignore */ }
-
-    loadUserOrders();
-    setReady(true);
-    /* eslint-enable react-hooks/set-state-in-effect */
-
-    // Listen for custom login/logout triggers across the app
-    const handleAuthChange = () => loadUserOrders();
-    window.addEventListener('user-auth-changed', handleAuthChange);
-    return () => window.removeEventListener('user-auth-changed', handleAuthChange);
+  const applyPersisted = useCallback((email: string | null) => {
+    const data = readPersisted(email);
+    activeEmailRef.current = email;
+    setCart(data.cart);
+    setReoccurringOrders(data.reoccurringOrders);
+    setSentOrders(data.sentOrders);
+    setRecurringSeries(data.recurringSeries);
+    setOrderNote(data.orderNote);
   }, []);
+
+  useEffect(() => {
+    try {
+      const savedEmail = sessionStorage.getItem('userEmail');
+      setUserEmailState(savedEmail);
+      applyPersisted(savedEmail);
+    } catch {
+      // sessionStorage unavailable
+    }
+    setReady(true);
+  }, [applyPersisted]);
 
   useEffect(() => {
     if (!ready) return;
-    try { sessionStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* ignore */ }
-  }, [cart, ready]);
+    const email = activeEmailRef.current;
+    if (!email) return;
+    try {
+      const payload: PersistedState = { cart, reoccurringOrders, sentOrders, recurringSeries, orderNote };
+      sessionStorage.setItem(storageKey(email), JSON.stringify(payload));
+    } catch {
+      // sessionStorage quota or privacy mode
+    }
+  }, [ready, cart, reoccurringOrders, sentOrders, recurringSeries, orderNote]);
 
-  const addToCart = useCallback((item: CartItemInfo, quantity = 1) => {
-    setCart((prev) => {
-      const existing = prev.find((l) => l.id === item.id);
-      if (existing) {
-        return prev.map((l) => (l.id === item.id ? { ...l, quantity: Math.min(MAX_QTY, l.quantity + quantity) } : l));
+  // Prices, featured flags, and PI flags in saved/cart items from an earlier session can be stale
+  // if the shop replaced a catalog CSV. Refresh them quietly from the CSV the item came from.
+  const refreshedRef = useRef(false);
+  useEffect(() => {
+    if (!ready || refreshedRef.current) return;
+    refreshedRef.current = true;
+    const byCatalog = new Map<
+      string,
+      { id: string; price: number; featured: boolean; pi: boolean }[]
+    >();
+    for (const item of cart) {
+      if (!item.catalog) continue;
+      const list = byCatalog.get(item.catalog) ?? [];
+      list.push({
+        id: item.id,
+        price: item.price,
+        featured: Boolean(item.featured),
+        pi: Boolean(item.pi),
+      });
+      byCatalog.set(item.catalog, list);
+    }
+    for (const item of reoccurringOrders) {
+      if (!item.catalog) continue;
+      const list = byCatalog.get(item.catalog) ?? [];
+      list.push({
+        id: item.id,
+        price: item.price,
+        featured: Boolean(item.featured),
+        pi: Boolean(item.pi),
+      });
+      byCatalog.set(item.catalog, list);
+    }
+    if (byCatalog.size === 0) return;
+
+    let cancelled = false;
+    import('@/app/data/catalog')
+      .then(({ getCatalogItems }) => {
+        if (cancelled) return;
+        for (const [catalogName, entries] of byCatalog.entries()) {
+          getCatalogItems(catalogName)
+            .then((products) => {
+              if (cancelled || products.length === 0) return;
+              const priceMap = new Map(products.map((p) => [p.id, p.price]));
+              const featuredMap = new Map(products.map((p) => [p.id, p.featured]));
+              const piMap = new Map(
+                products.map((p) => [p.id, Boolean((p as { pi?: boolean }).pi)])
+              );
+              const changed = entries.some(
+                (e) =>
+                  (priceMap.has(e.id) && priceMap.get(e.id) !== e.price) ||
+                  (featuredMap.has(e.id) && featuredMap.get(e.id) !== e.featured) ||
+                  (piMap.has(e.id) && piMap.get(e.id) !== e.pi)
+              );
+              if (!changed) return;
+              setCart((prev) =>
+                prev.map((item) =>
+                  item.catalog === catalogName
+                    ? {
+                        ...item,
+                        price: priceMap.has(item.id) ? priceMap.get(item.id)! : item.price,
+                        featured: featuredMap.has(item.id)
+                          ? featuredMap.get(item.id)!
+                          : item.featured,
+                        pi: piMap.has(item.id) ? piMap.get(item.id)! : item.pi,
+                      }
+                    : item
+                )
+              );
+              setReoccurringOrders((prev) =>
+                prev.map((item) =>
+                  item.catalog === catalogName
+                    ? {
+                        ...item,
+                        price: priceMap.has(item.id) ? priceMap.get(item.id)! : item.price,
+                        featured: featuredMap.has(item.id)
+                          ? featuredMap.get(item.id)!
+                          : item.featured,
+                        pi: piMap.has(item.id) ? piMap.get(item.id)! : item.pi,
+                      }
+                    : item
+                )
+              );
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, cart, reoccurringOrders]);
+
+  const setUserEmail = useCallback((email: string | null) => {
+    setUserEmailState(email);
+    try {
+      if (email) {
+        sessionStorage.setItem('userEmail', email);
+      } else {
+        sessionStorage.removeItem('userEmail');
       }
-      return [...prev, { ...item, quantity: Math.min(MAX_QTY, quantity) }];
+    } catch {
+      // ignore
+    }
+    applyPersisted(email);
+  }, [applyPersisted]);
+
+  const addToCart = useCallback((product: CartItemInfo, quantity = 1) => {
+    const qtyToAdd = Math.max(1, Math.floor(Number(quantity) || 1));
+    setCart((prevCart) => {
+      const existingIndex = prevCart.findIndex((item) => item.id === product.id);
+      if (existingIndex > -1) {
+        const updated = [...prevCart];
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          quantity: updated[existingIndex].quantity + qtyToAdd,
+          featured: product.featured ?? updated[existingIndex].featured,
+          pi: product.pi ?? updated[existingIndex].pi,
+        };
+        return updated;
+      }
+      return [...prevCart, { ...product, quantity: qtyToAdd }];
     });
   }, []);
 
-  const setQuantity = useCallback((id: string, quantity: number) => {
-    setCart((prev) =>
-      quantity <= 0
-        ? prev.filter((l) => l.id !== id)
-        : prev.map((l) => (l.id === id ? { ...l, quantity: Math.min(MAX_QTY, quantity) } : l))
+  const removeFromCart = useCallback((id: string) => {
+    setCart((prevCart) => prevCart.filter((item) => item.id !== id));
+  }, []);
+
+  const updateQuantity = useCallback((id: string, quantity: number) => {
+    if (quantity <= 0) {
+      setCart((prevCart) => prevCart.filter((item) => item.id !== id));
+      return;
+    }
+    setCart((prevCart) =>
+      prevCart.map((item) => (item.id === id ? { ...item, quantity } : item))
     );
   }, []);
 
-  const setRecurring = useCallback((id: string, on: boolean) => {
-    setCart((prev) => prev.map((l) => (l.id === id ? { ...l, recurring: on } : l)));
-  }, []);
-  const removeFromCart = useCallback((id: string) => setCart((prev) => prev.filter((l) => l.id !== id)), []);
-  const clearCart = useCallback(() => { setCart([]); setOrderNote(''); }, []);
-  const resetCart = useCallback(() => {
-    try { sessionStorage.removeItem(CART_KEY); } catch { /* ignore */ }
+  const clearCart = useCallback(() => {
     setCart([]);
   }, []);
 
+  const resetCart = useCallback(() => {
+    setCart([]);
+    setOrderNote('');
+  }, []);
+
+  const addReoccurringOrder = useCallback((item: CartItemInfo, quantity = 1) => {
+    const qty = Math.max(1, Math.floor(Number(quantity) || 1));
+    setReoccurringOrders((prev) => {
+      const existing = prev.find((i) => i.id === item.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.id === item.id
+            ? {
+                ...i,
+                quantity: (i.quantity ?? 1) + qty,
+                featured: item.featured ?? i.featured,
+                pi: item.pi ?? i.pi,
+              }
+            : i
+        );
+      }
+      return [...prev, { ...item, quantity: qty, addedAt: new Date().toISOString() }];
+    });
+  }, []);
+
   const saveCartAsReoccurring = useCallback(() => {
-    const activeEmail = sessionStorage.getItem('userEmail');
-    if (!activeEmail) {
-      alert('Please sign in to save a reoccurring order.');
-      return;
-    }
-
-    const productsToSave: SavedItem[] = cart.map((line) => ({
-      quantity: line.quantity,
-      id: line.id,
-      issue: line.issue ?? 0,
-      keyword: line.keyword,
-      catalog: line.catalog,
-      title: line.title,
-      author: 'Catalog Item',
-      illustrator: 'Unknown',
-      type: 'Catalog Order',
-      description: '',
-      price: line.price,
-      coverImage: line.coverImage || withBase('/DRNOSlogo.png'),
-    }));
-
-    setReoccurringOrders((prevOrders) => {
-      // An item that is already saved keeps its place but takes the quantity from this cart.
-      const newById = new Map(productsToSave.map((item) => [item.id, item]));
-      const existingIds = new Set(prevOrders.map((item) => item.id));
-      const updatedOrders = [
-        ...prevOrders.map((item) => (newById.has(item.id) ? { ...item, quantity: newById.get(item.id)!.quantity } : item)),
-        ...productsToSave.filter((item) => !existingIds.has(item.id)),
-      ];
-
-      try {
-        localStorage.setItem(`reoccurringOrders_${activeEmail}`, JSON.stringify(updatedOrders));
-      } catch { /* ignore */ }
-
-      return updatedOrders;
+    setReoccurringOrders((prev) => {
+      const next = [...prev];
+      for (const item of cart) {
+        const idx = next.findIndex((r) => r.id === item.id);
+        if (idx > -1) {
+          next[idx] = {
+            ...next[idx],
+            quantity: item.quantity,
+            price: item.price,
+            title: item.title,
+            catalog: item.catalog ?? next[idx].catalog,
+            featured: item.featured ?? next[idx].featured,
+            pi: item.pi ?? next[idx].pi,
+          };
+        } else {
+          next.push({
+            id: item.id,
+            title: item.title,
+            price: item.price,
+            coverImage: item.coverImage,
+            keyword: item.keyword,
+            issue: item.issue,
+            catalog: item.catalog,
+            featured: item.featured,
+            pi: item.pi,
+            quantity: item.quantity,
+            addedAt: new Date().toISOString(),
+          });
+        }
+      }
+      return next;
     });
   }, [cart]);
 
-  const removeReoccurringOrder = useCallback((idToRemove: string) => {
-    const activeEmail = sessionStorage.getItem('userEmail');
-    setReoccurringOrders((prev) => {
-      const updated = prev.filter((item) => item.id !== idToRemove);
-      if (activeEmail) {
-        try {
-          localStorage.setItem(`reoccurringOrders_${activeEmail}`, JSON.stringify(updated));
-        } catch { /* ignore */ }
-      }
-      return updated;
-    });
+  const removeReoccurringOrder = useCallback((id: string) => {
+    setReoccurringOrders((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const clearReoccurringOrders = useCallback(() => {
-    const activeEmail = sessionStorage.getItem('userEmail');
     setReoccurringOrders([]);
-    if (activeEmail) {
-      try {
-        localStorage.removeItem(`reoccurringOrders_${activeEmail}`);
-      } catch { /* ignore */ }
-    }
   }, []);
 
-  const saveSent = (email: string | null, orders: SentOrder[]) => {
-    if (!email) return;
-    try { localStorage.setItem(`sentOrders_${email}`, JSON.stringify(orders)); } catch { /* ignore */ }
-  };
-
-  const addSentOrder = useCallback((order: SentOrder) => {
-    const activeEmail = sessionStorage.getItem('userEmail');
-    setSentOrders((prev) => {
-      const updated = [order, ...prev.filter((o) => o.reference !== order.reference)].slice(0, MAX_SENT_ORDERS);
-      saveSent(activeEmail, updated);
-      return updated;
-    });
+  const recordSentOrder = useCallback((order: SentOrder) => {
+    setSentOrders((prev) => [order, ...prev.filter((o) => o.reference !== order.reference)]);
   }, []);
 
   const markRemovalRequested = useCallback((reference: string, itemIds: string[]) => {
-    const activeEmail = sessionStorage.getItem('userEmail');
-    setSentOrders((prev) => {
-      const updated = prev.map((o) =>
-        o.reference === reference
-          ? { ...o, items: o.items.map((i) => (itemIds.includes(i.id) ? { ...i, removalRequested: true } : i)) }
-          : o
-      );
-      saveSent(activeEmail, updated);
-      return updated;
-    });
+    const idSet = new Set(itemIds);
+    setSentOrders((prev) =>
+      prev.map((order) =>
+        order.reference === reference
+          ? {
+              ...order,
+              items: order.items.map((item) =>
+                idSet.has(item.id) ? { ...item, removalRequested: true } : item
+              ),
+            }
+          : order
+      )
+    );
   }, []);
 
-  const saveRecurring = (email: string | null, list: RecurringSeries[]) => {
-    if (!email) return;
-    try { localStorage.setItem(`recurringSeries_${email}`, JSON.stringify(list)); } catch { /* ignore */ }
-  };
-
-  // After an order: remember the series the shop confirmed (one entry per series, highest issue wins).
-  const addRecurringSeries = useCallback((series: { series: string; last_issue: number }[], email: string, name: string) => {
-    if (series.length === 0) return;
-    const activeEmail = sessionStorage.getItem('userEmail');
+  const addRecurringSeries = useCallback((series: RecurringSeries) => {
+    const key = series.keyword.trim().toUpperCase();
+    if (!key) return;
     setRecurringSeries((prev) => {
-      const next = [...prev];
-      for (const s of series) {
-        const at = next.findIndex((r) => r.keyword.toUpperCase() === s.series.toUpperCase());
-        if (at >= 0) next[at] = { ...next[at], lastIssue: Math.max(next[at].lastIssue, s.last_issue), email, name };
-        else next.push({ keyword: s.series, lastIssue: s.last_issue, startedOn: new Date().toISOString().slice(0, 10), email, name });
+      const existing = prev.find((s) => s.keyword.toUpperCase() === key);
+      if (existing) {
+        return prev.map((s) =>
+          s.keyword.toUpperCase() === key
+            ? {
+                ...s,
+                lastIssue: Math.max(s.lastIssue, series.lastIssue),
+                email: series.email || s.email,
+                name: series.name || s.name,
+              }
+            : s
+        );
       }
-      const limited = next.slice(0, MAX_RECURRING);
-      saveRecurring(activeEmail, limited);
-      return limited;
-    });
-  }, []);
-
-  // Ordering an issue of a series that is already recurring moves "last ordered" forward.
-  const noteIssuesOrdered = useCallback((lines: { keyword?: string; issue?: number }[]) => {
-    const activeEmail = sessionStorage.getItem('userEmail');
-    setRecurringSeries((prev) => {
-      let changed = false;
-      const next = prev.map((r) => {
-        const top = Math.max(0, ...lines.filter((l) => l.keyword && l.keyword.toUpperCase() === r.keyword.toUpperCase()).map((l) => l.issue ?? 0));
-        if (top > r.lastIssue) { changed = true; return { ...r, lastIssue: top }; }
-        return r;
-      });
-      if (changed) saveRecurring(activeEmail, next);
-      return changed ? next : prev;
+      return [...prev, { ...series, keyword: key }];
     });
   }, []);
 
   const removeRecurringSeries = useCallback((keywords: string[]) => {
-    const activeEmail = sessionStorage.getItem('userEmail');
-    const gone = keywords.map((k) => k.toUpperCase());
-    setRecurringSeries((prev) => {
-      const next = prev.filter((r) => !gone.includes(r.keyword.toUpperCase()));
-      saveRecurring(activeEmail, next);
-      return next;
-    });
+    const upper = new Set(keywords.map((k) => k.toUpperCase()));
+    setRecurringSeries((prev) => prev.filter((s) => !upper.has(s.keyword.toUpperCase())));
   }, []);
 
-  const value = useMemo<AppState>(
-    () => ({
-      ready,
-      cart,
-      addToCart,
-      setQuantity,
-      removeFromCart,
-      setRecurring,
-      orderNote,
-      setOrderNote,
-      clearCart,
-      resetCart,
-      itemCount: cart.length,
-      totalQty: cart.reduce((s, l) => s + l.quantity, 0),
-      piQty: cart.filter((l) => isPI(l.price)).reduce((s, l) => s + l.quantity, 0),
-      total: orderTotal(cart),
-      reoccurringOrders,
-      saveCartAsReoccurring,
-      removeReoccurringOrder,
-      clearReoccurringOrders,
-      recurringSeries,
-      addRecurringSeries,
-      noteIssuesOrdered,
-      removeRecurringSeries,
-      sentOrders,
-      addSentOrder,
-      markRemovalRequested,
-    }),
-    [
-      ready,
-      cart,
-      addToCart,
-      setQuantity,
-      removeFromCart,
-      setRecurring,
-      orderNote,
-      setOrderNote,
-      clearCart,
-      resetCart,
-      reoccurringOrders,
-      saveCartAsReoccurring,
-      removeReoccurringOrder,
-      clearReoccurringOrders,
-      recurringSeries,
-      addRecurringSeries,
-      noteIssuesOrdered,
-      removeRecurringSeries,
-      sentOrders,
-      addSentOrder,
-      markRemovalRequested,
-    ]
+  const itemCount = cart.length;
+  const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const piQty = cart.reduce(
+    (sum, item) => (isPI(item.price, item.pi) ? sum + item.quantity : sum),
+    0
+  );
+  const total = cart.reduce(
+    (sum, item) => sum + lineTotal(item.price, item.quantity, item.pi),
+    0
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <AppContext.Provider
+      value={{
+        userEmail,
+        ready,
+        setUserEmail,
+        cart,
+        addToCart,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+        resetCart,
+        reoccurringOrders,
+        addReoccurringOrder,
+        saveCartAsReoccurring,
+        removeReoccurringOrder,
+        clearReoccurringOrders,
+        sentOrders,
+        recordSentOrder,
+        markRemovalRequested,
+        recurringSeries,
+        addRecurringSeries,
+        removeRecurringSeries,
+        orderNote,
+        setOrderNote,
+        itemCount,
+        totalQty,
+        piQty,
+        total,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
 }
 
-export function useApp(): AppState {
-  const ctx = useContext(Ctx);
-  if (!ctx) throw new Error('useApp must be used inside <AppProvider>');
-  return ctx;
+export function useApp() {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
 }
