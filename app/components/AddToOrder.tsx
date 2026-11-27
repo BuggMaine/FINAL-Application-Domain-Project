@@ -6,7 +6,7 @@ import type { Product } from '@/app/data/catalog';
 // "Add to Order" button for a product card. Once the item is in the order it turns into a - 1 + stepper
 // showing how many are in the order (- at 1 takes it out again). Used on the main page and in search results.
 export default function AddToOrder({ product }: { product: Product }) {
-  const { cart, addToCart, setQuantity } = useApp();
+  const { cart, addToCart, updateQuantity } = useApp();
   const quantity = cart.find((l) => l.id === product.id)?.quantity ?? 0;
 
   if (quantity === 0) {
@@ -34,10 +34,10 @@ export default function AddToOrder({ product }: { product: Product }) {
       role="group"
       aria-label={`Quantity of ${product.title} in your order`}
     >
-      <button type="button" aria-label="Remove one from order" onClick={() => setQuantity(product.id, quantity - 1)}
+      <button type="button" aria-label="Remove one from order" onClick={() => updateQuantity(product.id, quantity - 1)}
         className="w-8 h-8 font-bold text-base hover:bg-red-700 active:scale-95 transition">&minus;</button>
       <span className="min-w-6 text-center text-sm font-bold" aria-live="polite">{quantity}</span>
-      <button type="button" aria-label="Add one more to order" disabled={quantity >= 99} onClick={() => setQuantity(product.id, quantity + 1)}
+      <button type="button" aria-label="Add one more to order" disabled={quantity >= 99} onClick={() => updateQuantity(product.id, quantity + 1)}
         className="w-8 h-8 font-bold text-base hover:bg-red-700 disabled:opacity-50 active:scale-95 transition">+</button>
     </div>
   );

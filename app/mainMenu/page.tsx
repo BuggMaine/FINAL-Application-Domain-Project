@@ -8,17 +8,17 @@ import { useRouter } from 'next/navigation';
 import { useApp, isPI, formatPiTitle } from '@/app/context/AppContext';
 import { getCatalogFromCSV, getFeaturedFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
+import ScrollToTop from '../components/ScrollToTop';
 
 type PiCapableProduct = Product & { pi?: boolean };
 
 export default function MenuPage() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // State to manage sidebar visibility
-  const [searchQuery, setSearchQuery] = useState(''); // State to manage the search input value
-  const [featuredItems, setFeaturedItems] = useState<PiCapableProduct[]>([]); // State to hold the 4 random featured items from the CSV
-  const router = useRouter(); // Next.js router for navigation
-  const { itemCount, totalQty, piQty, total } = useApp(); // Cart context state and actions
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [featuredItems, setFeaturedItems] = useState<PiCapableProduct[]>([]);
+  const router = useRouter();
+  const { itemCount, totalQty, piQty, total } = useApp();
 
-  // Shuffle the curated featured pool (or fallback catalog) and display 4 random items
   const handleRandomize = async () => {
     try {
       const fullCatalog = await getCatalogFromCSV();
@@ -30,19 +30,17 @@ export default function MenuPage() {
     }
   };
 
-  // Load the 4 random CSV items saved during sign-in
   useEffect(() => {
     async function loadFeatured() {
-      const stored = sessionStorage.getItem('featuredItems'); // Retrieve the featured items from session storage
+      const stored = sessionStorage.getItem('featuredItems');
       if (stored) {
         try {
           setFeaturedItems(JSON.parse(stored));
           return;
-        } catch (err) {
+        } catch {
           // Fallback to loading fresh CSV data if parsing fails
         }
       }
-      // Nothing saved (first visit to this page, or the catalog was just switched): pick fresh featured items
       try {
         const featured = await getFeaturedFromCSV(await getCatalogFromCSV());
         setFeaturedItems(featured);
@@ -55,14 +53,12 @@ export default function MenuPage() {
     loadFeatured();
   }, []);
 
-  // Handles logout. Erases session data.
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
-    sessionStorage.clear(); // Clears userEmail and all tab session data
-    window.location.href = withBase('/'); // Forces a full reload back to the login page
+    sessionStorage.clear();
+    window.location.href = withBase('/');
   };
 
-  // Handle search submission to route to search page
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -70,10 +66,8 @@ export default function MenuPage() {
     }
   };
 
-  // Visual elements and visual functionalities
   return (
-    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      {/* Sidebar Overlay */}
+    <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -81,7 +75,6 @@ export default function MenuPage() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -194,8 +187,8 @@ export default function MenuPage() {
         </div>
       </aside>
 
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
+      {/* Fixed Header */}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
         <div className="flex items-center justify-between relative">
           <button
             onClick={() => setIsSidebarOpen(true)}
@@ -210,7 +203,6 @@ export default function MenuPage() {
             <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
           </h1>
 
-          {/* Shopping Cart Icon */}
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -234,7 +226,6 @@ export default function MenuPage() {
           </button>
         </div>
 
-        {/* Connected Search Form */}
         <form onSubmit={handleSearchSubmit} className="mt-2.5 w-full max-w-lg mx-auto flex flex-col items-center gap-2">
           <input
             type="text"
@@ -246,13 +237,18 @@ export default function MenuPage() {
         </form>
       </header>
 
-      {/* White Subheader Bar */}
-      <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
-        <span>Items: {itemCount}</span>
-        <span>Qty: {totalQty}</span>
-        {piQty > 0 && <span>PI: {piQty}</span>}
-        <span>Total: ${total.toFixed(2)}</span>
+      {/* Fixed White Subheader Bar */}
+      <div className="fixed top-[98px] left-0 right-0 z-20 px-3">
+        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+          <span>Items: {itemCount}</span>
+          <span>Qty: {totalQty}</span>
+          {piQty > 0 && <span>PI: {piQty}</span>}
+          <span>Total: ${total.toFixed(2)}</span>
+        </div>
       </div>
+
+      {/* Top clearance for fixed header + subheader */}
+      <div className="pt-40" />
 
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
@@ -264,7 +260,6 @@ export default function MenuPage() {
               Featured Items
             </h2>
 
-            {/* Button for picking 4 new random comics and showing them on Featured */}
             <button
               type="button"
               onClick={handleRandomize}
@@ -275,7 +270,6 @@ export default function MenuPage() {
           </div>
         </div>
 
-        {/* Dynamic Featured Items from CSV */}
         <div className="grid grid-cols-1 gap-4">
           {featuredItems.map((item) => {
             const itemIsPi = isPI(item.price, item.pi);
@@ -309,7 +303,7 @@ export default function MenuPage() {
                       )}
                       {itemIsPi && (
                         <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 border border-orange-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                         ✱ PI Item
+                          ✱ PI Item
                         </span>
                       )}
                     </div>
@@ -335,6 +329,8 @@ export default function MenuPage() {
           })}
         </div>
       </main>
+
+      <ScrollToTop />
     </div>
   );
 }

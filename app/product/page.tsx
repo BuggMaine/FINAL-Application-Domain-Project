@@ -1,35 +1,34 @@
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';
-
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useApp, isPI, formatPiTitle } from '@/app/context/AppContext';
 import { getCatalogFromCSV, getCatalogItems, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
+import ScrollToTop from '../components/ScrollToTop';
 
 type PiCapableProduct = Product & { pi?: boolean };
 
 function ProductDetailContent() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Track whether the sidebar is open
-  const [searchQuery, setSearchQuery] = useState(''); // Track the search query
-  const [product, setProduct] = useState<PiCapableProduct | null>(null); // Store the product details
-  const [loading, setLoading] = useState(true); // Track loading state
-  const [quantity, setQuantity] = useState(1); // Track the quantity of the product
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [product, setProduct] = useState<PiCapableProduct | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [quantity, setQuantity] = useState(1);
 
-  // Reading the ID from URL query string (?id=...)
-  const searchParams = useSearchParams(); // Get the URL query string
-  const id = searchParams.get('id') ?? ''; // Get the product ID from ?id=... in the address
-  const fromCatalog = searchParams.get('catalog') ?? ''; // optional ?catalog=NAME: the item belongs to another month's catalog
+  const searchParams = useSearchParams();
+  const id = searchParams.get('id') ?? '';
+  const fromCatalog = searchParams.get('catalog') ?? '';
 
-  const router = useRouter(); // Get the router for navigation
-  const { addToCart, itemCount, totalQty, piQty, total } = useApp(); // Get cart functions and totals from the app context
+  const router = useRouter();
+  const { addToCart, itemCount, totalQty, piQty, total } = useApp();
 
-  useEffect(() => { // Load product details when the ID changes
-    async function loadProduct() { // Load the product details from the catalog
+  useEffect(() => {
+    async function loadProduct() {
       try {
-        let found = (fromCatalog ? await getCatalogItems(fromCatalog) : []).find((item) => String(item.id) === String(id)); // the item's own month first
-        if (!found) found = (await getCatalogFromCSV()).find((item) => String(item.id) === String(id)); // Find the product by ID in the catalog in use
+        let found = (fromCatalog ? await getCatalogItems(fromCatalog) : []).find((item) => String(item.id) === String(id));
+        if (!found) found = (await getCatalogFromCSV()).find((item) => String(item.id) === String(id));
         setProduct(found || null);
       } catch (err) {
         console.error('Error loading product details:', err);
@@ -38,7 +37,6 @@ function ProductDetailContent() {
       }
     }
 
-    // If ID is provided, load item with matching ID
     if (id) {
       loadProduct();
     } else {
@@ -46,14 +44,13 @@ function ProductDetailContent() {
     }
   }, [id, fromCatalog]);
 
-  // Logout handler. Redirects people back to menu
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
-    sessionStorage.clear(); // Clears userEmail and all tab session data
-    window.location.href = withBase('/'); // Forces a full reload back to the login page
+    sessionStorage.clear();
+    window.location.href = withBase('/');
   };
 
-  if (loading) { // Loading statement if required
+  if (loading) {
     return (
       <div className="bg-blue-400 min-h-screen flex items-center justify-center text-white font-semibold">
         Loading product details...
@@ -61,7 +58,7 @@ function ProductDetailContent() {
     );
   }
 
-  if (!product) { // Product not found statement if required
+  if (!product) {
     return (
       <div className="bg-blue-400 min-h-screen p-5 text-center text-white space-y-4">
         <h2 className="text-2xl font-bold">Product Not Found</h2>
@@ -86,10 +83,8 @@ function ProductDetailContent() {
           ? 'bg-orange-50/40 border-2 border-orange-400'
           : 'bg-white border border-slate-200';
 
-  // Design elements for the page
   return (
-    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      {/* Sidebar Overlay */}
+    <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -97,7 +92,6 @@ function ProductDetailContent() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -210,8 +204,8 @@ function ProductDetailContent() {
         </div>
       </aside>
 
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
+      {/* Fixed Header */}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
         <div className="flex items-center justify-between relative">
           <button
             onClick={() => setIsSidebarOpen(true)}
@@ -264,13 +258,18 @@ function ProductDetailContent() {
         </div>
       </header>
 
-      {/* Subheader */}
-      <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
-        <span>Items: {itemCount}</span>
-        <span>Qty: {totalQty}</span>
-        {piQty > 0 && <span>PI: {piQty}</span>}
-        <span>Total: ${total.toFixed(2)}</span>
+      {/* Fixed White Subheader Bar */}
+      <div className="fixed top-[108px] left-0 right-0 z-20 px-3">
+        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+          <span>Items: {itemCount}</span>
+          <span>Qty: {totalQty}</span>
+          {piQty > 0 && <span>PI: {piQty}</span>}
+          <span>Total: ${total.toFixed(2)}</span>
+        </div>
       </div>
+
+      {/* Top clearance for fixed header + subheader */}
+      <div className="pt-40" />
 
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2 pb-12">
@@ -291,7 +290,7 @@ function ProductDetailContent() {
                 )}
                 {itemIsPi && (
                   <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 border border-orange-300 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
-                   ✱ PI Item
+                    ✱ PI Item
                   </span>
                 )}
               </div>
@@ -303,14 +302,28 @@ function ProductDetailContent() {
               {formatPiTitle(product.title, itemIsPi)}
             </h2>
             <p className="text-slate-500 text-md text-center font-medium">by {product.author || 'Unknown'}</p>
-            {/* Product cover image and price */}
             {product.coverImage && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={product.coverImage}
-                alt={formatPiTitle(product.title, itemIsPi)}
-                className="mx-auto h-48 w-auto object-contain rounded-md"
-              />
+              <div className="flex flex-col items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.open(product.coverImage!, '_blank', 'noopener,noreferrer')
+                  }
+                  title="Open full-size cover in a new tab"
+                  aria-label={`Open full-size cover image for ${formatPiTitle(product.title, itemIsPi)} in a new tab`}
+                  className="group relative rounded-xl overflow-hidden border border-slate-200 bg-white p-1.5 shadow-sm hover:border-amber-400 hover:shadow-md transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={product.coverImage}
+                    alt={formatPiTitle(product.title, itemIsPi)}
+                    className="mx-auto h-48 w-auto object-contain rounded-md group-hover:scale-[1.02] transition-transform"
+                  />
+                </button>
+                <span className="text-[11px] text-slate-500">
+                  Click cover to view full size in a new tab
+                </span>
+              </div>
             )}
             <p
               className={
@@ -323,7 +336,6 @@ function ProductDetailContent() {
             </p>
           </div>
 
-          {/* Product description and details */}
           <div className="border-t border-slate-100 pt-3 text-slate-700 text-sm space-y-2">
             <p className="font-semibold text-xs text-slate-400 uppercase tracking-wider">Description</p>
             <p className="leading-relaxed">{product.description || 'No description available for this item.'}</p>
@@ -334,7 +346,6 @@ function ProductDetailContent() {
           <div className="flex items-center justify-center gap-3 py-2">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quantity:</span>
             <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden shadow-sm">
-              {/* Button for adjusting item quantity */}
               <button
                 onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
                 className="px-3 py-1 text-slate-700 hover:bg-slate-200 transition font-bold text-sm"
@@ -353,7 +364,6 @@ function ProductDetailContent() {
             </div>
           </div>
 
-          {/* Add to order and back buttons */}
           <button
             onClick={() =>
               addToCart(
@@ -383,11 +393,13 @@ function ProductDetailContent() {
           </button>
         </div>
       </main>
+
+      <ScrollToTop />
     </div>
   );
 }
 
-export default function ProductDetailPage() { // Product detail page component
+export default function ProductDetailPage() {
   return (
     <Suspense fallback={<div className="bg-blue-400 min-h-screen text-white p-5">Loading...</div>}>
       <ProductDetailContent />

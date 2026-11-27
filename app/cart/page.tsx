@@ -2,7 +2,7 @@
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';
-
+import ScrollToTop from '../components/ScrollToTop';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp, isPI, lineTotal, formatPiTitle, CartItem } from '@/app/context/AppContext';
@@ -13,7 +13,7 @@ import { getCatalogName } from '@/app/data/catalog';
 type CheckoutCartItem = CartItem & { recurring?: boolean };
 
 export default function CartPage() {
-  const router = useRouter(); // Router for navigation
+  const router = useRouter();
   const {
     ready,
     cart,
@@ -26,16 +26,18 @@ export default function CartPage() {
     addRecurringSeries,
     orderNote,
     setOrderNote,
-  } = useApp(); // App context for cart state and actions
+    itemCount,
+    totalQty,
+    piQty,
+  } = useApp();
   const [recurringById, setRecurringById] = useState<Record<string, boolean>>({});
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
-  const [searchQuery, setSearchQuery] = useState(''); // Search query state
-  // Always starts empty: the customer types their email for every order. It is sent with the order and never kept.
-  const [email, setEmail] = useState(''); // Email state
-  const [name, setName] = useState(''); // Customer name state
-  const [busy, setBusy] = useState(false); // Busy state
-  const [error, setError] = useState(''); // Error state
-  const [done, setDone] = useState<OrderReceipt | null>(null); // Order receipt state
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<OrderReceipt | null>(null);
 
   const items: CheckoutCartItem[] = cart.map((item) => ({
     ...item,
@@ -46,7 +48,6 @@ export default function CartPage() {
     setRecurringById((prev) => ({ ...prev, [id]: checked }));
   };
 
-  // Complete the order
   const complete = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -100,14 +101,12 @@ export default function CartPage() {
     }
   };
 
-  // Handle logout
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
-    sessionStorage.clear(); // Clears userEmail and all tab session data
-    window.location.href = withBase('/'); // Forces a full reload back to the login page
+    sessionStorage.clear();
+    window.location.href = withBase('/');
   };
 
-  // Handle search submission
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -115,7 +114,6 @@ export default function CartPage() {
     }
   };
 
-  // Count items with no unit price in the completed order
   const piCount = done ? done.items.filter((i) => i.unit_price === null).length : 0;
 
   useEffect(() => {
@@ -126,8 +124,7 @@ export default function CartPage() {
   }, []);
 
   return (
-    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      {/* Sidebar Overlay */}
+    <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -135,7 +132,6 @@ export default function CartPage() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -248,8 +244,8 @@ export default function CartPage() {
         </div>
       </aside>
 
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
+      {/* Fixed Header */}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
         <div className="flex items-center justify-between relative">
           <button
             onClick={() => setIsSidebarOpen(true)}
@@ -279,6 +275,19 @@ export default function CartPage() {
           />
         </form>
       </header>
+
+      {/* Fixed White Subheader Bar */}
+      <div className="fixed top-[98px] left-0 right-0 z-20 px-3">
+        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+          <span>Items: {itemCount}</span>
+          <span>Qty: {totalQty}</span>
+          {piQty > 0 && <span>PI: {piQty}</span>}
+          <span>Total: ${total.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* Top clearance for fixed header + subheader */}
+      <div className="pt-40" />
 
       <main className="p-5 max-w-md mx-auto space-y-4 mt-2 pb-12">
         {done ? (
@@ -390,7 +399,6 @@ export default function CartPage() {
                     </button>
                   </div>
 
-                  {/* Recurring option: only for an item that belongs to a numbered series (Title Keyword + issue number) */}
                   {line.keyword && (line.issue ?? 0) > 0 && (
                     <label className="flex items-start gap-2 pt-1 text-xs text-[#1b2a4a] cursor-pointer">
                       <input
@@ -514,6 +522,8 @@ export default function CartPage() {
           </>
         )}
       </main>
+
+      <ScrollToTop />
     </div>
   );
 }
