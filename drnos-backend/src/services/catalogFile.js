@@ -45,8 +45,12 @@ function getCatalog() {
   const { mtimeMs } = fs.statSync(file);
   if (cache.file === file && cache.mtimeMs === mtimeMs) return cache.items;
 
-  const records = parse(fs.readFileSync(file, 'utf8'), {
-    relax_quotes: true,
+  // A tab-separated export has no quoting (see app/data/catalog.ts); a comma-separated one may.
+  const text = fs.readFileSync(file, 'utf8');
+  const firstLine = text.slice(0, 20000).split(/\r\n|\r|\n/)[0] || '';
+  const tabbed = (firstLine.match(/\t/g) || []).length >= 5;
+  const records = parse(text, {
+    ...(tabbed ? { delimiter: '\t', quote: false } : { relax_quotes: true }),
     relax_column_count: true,
     skip_empty_lines: true,
     bom: true,

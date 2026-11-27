@@ -45,6 +45,15 @@ const CATALOG_KEY = 'drnos_catalog';
 const VALID_NAME = /^[A-Za-z0-9_-]{1,60}$/;
 const DEFAULT_CATALOG = process.env.NEXT_PUBLIC_DEFAULT_CATALOG || 'NOV26';
 
+// Buck's newer export is separated by TABS and its text is NOT wrapped in quotes: descriptions can start with a
+// quotation mark and the cover cell holds <img src="..."> with quotes inside. Read as ordinary CSV, one such quote
+// makes the reader run several rows together (about 150 items of the November file went missing). So a tab-separated
+// file is read with quotes switched off; a comma-separated file is read as before (quotes allowed).
+function isTabSeparated(text: string): boolean {
+  const firstLine = text.slice(0, 20000).split(/\r\n|\r|\n/)[0] ?? '';
+  return (firstLine.match(/\t/g) ?? []).length >= 5;
+}
+
 function extractCoverImage(rawCell?: string): string | undefined {
   if (!rawCell) return undefined;
 
@@ -185,7 +194,13 @@ async function loadCatalog(name: string): Promise<Product[]> {
       console.error(`Catalog ${name}.csv could not be loaded (HTTP ${res.status})`);
       return [];
     }
-    const parsed = Papa.parse<string[]>(await res.text(), { header: false, skipEmptyLines: true });
+    const text = await res.text();
+    const parsed = Papa.parse<string[]>(
+      text,
+      isTabSeparated(text)
+        ? { header: false, skipEmptyLines: true, delimiter: '\t', quoteChar: '\u0001' } // tabs, no quote handling (see above)
+        : { header: false, skipEmptyLines: true }
+    );
     const items = new Map<string, Product>(); // a repeated SKU keeps the last row, like the order sender does
     for (const row of parsed.data) {
       const product = toProduct(row);
