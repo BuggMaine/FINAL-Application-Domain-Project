@@ -21,6 +21,11 @@ function dn_parse_csv($text)
     if (substr($text, 0, 3) === "\xEF\xBB\xBF") {
         $text = substr($text, 3); // byte order mark
     }
+    // Buck's newer export is separated by TABS and its text is not wrapped in quotes (descriptions can start with a
+    // quotation mark). A tab-separated file is read with quotes switched off; a comma-separated one is read as before.
+    $firstLine = strtok(substr($text, 0, 20000), "\r\n");
+    $tabbed = $firstLine !== false && substr_count($firstLine, "\t") >= 5;
+    $delimiter = $tabbed ? "\t" : ',';
     $rows = array();
     $row = array();
     $field = '';
@@ -39,9 +44,9 @@ function dn_parse_csv($text)
             } else {
                 $field .= $c;
             }
-        } elseif ($c === '"') {
+        } elseif ($c === '"' && !$tabbed) {
             $inQuotes = true;
-        } elseif ($c === ',') {
+        } elseif ($c === $delimiter) {
             $row[] = $field;
             $field = '';
         } elseif ($c === "\r" || $c === "\n") {
