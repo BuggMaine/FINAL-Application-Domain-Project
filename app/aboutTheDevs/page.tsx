@@ -1,5 +1,6 @@
 'use client';
 
+import ScrollToTop from '../components/ScrollToTop';
 import CatalogLinks from '@/app/components/CatalogLinks';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -12,14 +13,12 @@ export default function AboutDevsPage() {
   const router = useRouter();
   const { itemCount, totalQty, piQty, total } = useApp();
 
-  // Handles logout. Erases session data.
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
     sessionStorage.clear();
     window.location.href = withBase('/');
   };
 
-  // Handle search submission to route to search page
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -28,8 +27,7 @@ export default function AboutDevsPage() {
   };
 
   return (
-    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      {/* Sidebar Overlay */}
+    <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -37,7 +35,6 @@ export default function AboutDevsPage() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -76,9 +73,9 @@ export default function AboutDevsPage() {
             <p className="text-gray-500 text-[11px] font-semibold text-left">
               Contact Us
             </p>
-                 <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
-                   Phone: (770)-422-4642
-                 </p>
+            <p className="text-[#1b2a4a] text-[13px] font-medium text-left">
+              Phone: (770)-422-4642
+            </p>
             <p className="text-left">
               <a
                 href="mailto:manager@drnos.com"
@@ -146,8 +143,8 @@ export default function AboutDevsPage() {
         </div>
       </aside>
 
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
+      {/* Fixed Header */}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
         <div className="flex items-center justify-between relative">
           <button
             onClick={() => setIsSidebarOpen(true)}
@@ -170,7 +167,6 @@ export default function AboutDevsPage() {
             />
           </button>
 
-          {/* Shopping Cart Icon */}
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -194,7 +190,6 @@ export default function AboutDevsPage() {
           </button>
         </div>
 
-        {/* Connected Search Form */}
         <form onSubmit={handleSearchSubmit} className="mt-2.5 w-full max-w-lg mx-auto flex flex-col items-center gap-2">
           <input
             type="text"
@@ -206,16 +201,18 @@ export default function AboutDevsPage() {
         </form>
       </header>
 
-      {/* White Subheader Bar */}
-      <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
-        <span>Items: {itemCount}</span>
-        <span>Qty: {totalQty}</span>
-        {piQty > 0 && <span>PI: {piQty}</span>}
-        <span>Total: ${total.toFixed(2)}</span>
+      {/* Fixed White Subheader Bar */}
+      <div className="fixed top-[98px] left-0 right-0 z-20 px-3">
+        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+          <span>Items: {itemCount}</span>
+          <span>Qty: {totalQty}</span>
+          {piQty > 0 && <span>PI: {piQty}</span>}
+          <span>Total: ${total.toFixed(2)}</span>
+        </div>
       </div>
 
-
-
+      {/* Top clearance for fixed header + subheader */}
+      <div className="pt-40" />
 
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
@@ -223,34 +220,34 @@ export default function AboutDevsPage() {
           About The Team
         </h2>
 
-        {/* Add your developer cards / info blocks here */}
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
           <p className="text-[#1b2a4a] text-sm font-semibold">
-            Hi there! We're the team behind Dr. No's ordering web application. We are a group of students from Kennesaw State University. We created this app as a semester project in our Application Domain class. Here's a little about ourselves and our roles towards the overall development of this project.
+            Hi there! We&apos;re the team behind Dr. No&apos;s ordering web application. We are a group of students from Kennesaw State University. We created this app as a semester project in our Application Domain class. Here&apos;s a little about ourselves and our roles towards the overall development of this project.
           </p>
-          <img src={withBase('/KSU logo.png')}
-          alt="KSU Logo"
-          className="w-50 h-50 object-cover border border-slate-200 mx-auto block"
+          <img
+            src={withBase('/KSU logo.png')}
+            alt="KSU Logo"
+            className="w-50 h-50 object-cover border border-slate-200 mx-auto block"
           />
 
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
-Steven Thai: Steven handled much of the Back-end functionalities of the app. This included the search feature, shopping cart, catalog and CSV processing, retaining customer orders, and pretty much all data related functions. He constantly implemented, reviewed, and refined all mechanical processes of the app, ensuring everything worked properly and smoothly to Dr. No's expectations.
-                  </p>
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
-Reese Mothershed: Reese implemented the designs of the application on the front-end. This included coloring, shaping, and optimizing the presentation of information on the screen. Reese kept simplicity in mind, ensuring all users of all technical backgrounds could not only use the app, but enjoy it.
-                  </p>
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
-Amber Turner: Amber created the initial designs and general flow of the application. She created the prototypes used often throughout development, and frequently returned to the developed application to ensure everything was maintained consistently.
-                  </p>
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
-Kartik Negi: Kartik handled testing and documentation throughout the project. He would access the live application, and identify any potential user bugs, errors, or issues. He documented these findings, and ensured development fixed them in the next wave of design.
-                  </p>
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
-Frank Yaho Noudou: Frank worked on and helped with the back-end development. He ensured the CSVs were connected correctly in the system, and offered lots of great ideas and designs for the functioning catalogs, CSVs, and email system.
-                  </p>
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
-Isaiah Johnson: Isaiah contributed on both the front and back-end. He aided with the creation of the initial prototypes, as well as creating the cart storing space on the back.
-                  </p>
+          <p className="text-[#1b2a4a] text-sm font-semibold">
+            Steven Thai: Steven handled much of the Back-end functionalities of the app. This included the search feature, shopping cart, catalog and CSV processing, retaining customer orders, and pretty much all data related functions. He constantly implemented, reviewed, and refined all mechanical processes of the app, ensuring everything worked properly and smoothly to Dr. No&apos;s expectations.
+          </p>
+          <p className="text-[#1b2a4a] text-sm font-semibold">
+            Reese Mothershed: Reese implemented the designs of the application on the front-end. This included coloring, shaping, and optimizing the presentation of information on the screen. Reese kept simplicity in mind, ensuring all users of all technical backgrounds could not only use the app, but enjoy it.
+          </p>
+          <p className="text-[#1b2a4a] text-sm font-semibold">
+            Amber Turner: Amber created the initial designs and general flow of the application. She created the prototypes used often throughout development, and frequently returned to the developed application to ensure everything was maintained consistently.
+          </p>
+          <p className="text-[#1b2a4a] text-sm font-semibold">
+            Kartik Negi: Kartik handled testing and documentation throughout the project. He would access the live application, and identify any potential user bugs, errors, or issues. He documented these findings, and ensured development fixed them in the next wave of design.
+          </p>
+          <p className="text-[#1b2a4a] text-sm font-semibold">
+            Frank Yaho Noudou: Frank worked on and helped with the back-end development. He ensured the CSVs were connected correctly in the system, and offered lots of great ideas and designs for the functioning catalogs, CSVs, and email system.
+          </p>
+          <p className="text-[#1b2a4a] text-sm font-semibold">
+            Isaiah Johnson: Isaiah contributed on both the front and back-end. He aided with the creation of the initial prototypes, as well as creating the cart storing space on the back.
+          </p>
         </div>
 
         <button
@@ -259,6 +256,8 @@ Isaiah Johnson: Isaiah contributed on both the front and back-end. He aided with
         >
           ← Back to Menu
         </button>
+
+        <ScrollToTop />
       </main>
     </div>
   );

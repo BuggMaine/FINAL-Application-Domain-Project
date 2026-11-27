@@ -3,8 +3,8 @@
 import CatalogLinks from '@/app/components/CatalogLinks';
 import AddToOrder from '@/app/components/AddToOrder';
 import CatalogPicker from '@/app/components/CatalogPicker';
-
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import ScrollToTop from '../components/ScrollToTop';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getCatalogFromCSV, catalogLabel, Product } from '@/app/data/catalog';
@@ -13,15 +13,8 @@ import { withBase } from '@/app/lib/paths';
 
 type PiCapableProduct = Product & { pi?: boolean };
 
-// ---------------------------------------------------------------------------
-// Search filters
-// All filter choices live in the page address (?q=...&cat=...&pub=...&author=...&illus=...&price=...&pi=only|hide&sort=...)
-// With no search words the page lists the whole catalog ("Browse all").
-// so pressing Back from a product page returns to the same filtered list.
-// ---------------------------------------------------------------------------
-const PAGE_SIZE = 40; // how many results to draw at a time (the catalog has ~2,000 items)
+const PAGE_SIZE = 40;
 
-// Price ranges. An item with price 0 is a price inquiry ("PI" in the CSV) and is in none of them.
 const PRICE_BANDS = [
   { key: 'u5', label: 'Under $5', min: 0.01, max: 5 },
   { key: '5-10', label: '$5 – $10', min: 5, max: 10 },
@@ -29,7 +22,6 @@ const PRICE_BANDS = [
   { key: 'o25', label: 'Over $25', min: 25, max: Infinity },
 ];
 
-// Sort options.
 const SORTS = [
   { key: 'relevance', label: 'Best match' },
   { key: 'title', label: 'Title A–Z' },
@@ -37,14 +29,10 @@ const SORTS = [
   { key: 'high', label: 'Price: high to low' },
 ];
 
-// The catalog route fills blank cells with "Unknown Author", "Unknown Type" and so on.
-// Treat those as empty so they are not searched, counted or shown.
 const clean = (value?: string) => (!value || value.startsWith('Unknown ') ? '' : value);
 const categoryOf = (item: PiCapableProduct) => clean(item.type) || 'Other';
 const publisherOf = (item: PiCapableProduct) => clean(item.publisher);
 const isPriceInquiry = (item: PiCapableProduct) => isPI(item.price, item.pi);
-
-// "Spider-Man", "spider man" and "SPIDERMAN" should all find the same books.
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 type FacetKey = 'cat' | 'pub';
@@ -71,17 +59,16 @@ function countBy(items: PiCapableProduct[], keyOf: (item: PiCapableProduct) => s
 }
 
 function SearchContent() {
-  const searchParams = useSearchParams(); // Get the current search parameters from the URL
-  const router = useRouter(); // Get the router for programmatic navigation
-  const query = searchParams.get('q') || ''; // Get the search query from the URL
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const query = searchParams.get('q') || '';
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); //side bar state
-  const [searchQuery, setSearchQuery] = useState(query); // Sync search input with current query
-  const [catalog, setCatalog] = useState<PiCapableProduct[]>([]); // Store the catalog data
-  const [loading, setLoading] = useState(true); // Track loading state
-  const { itemCount, totalQty, piQty, total } = useApp(); // Get cart state and actions from the app context
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(query);
+  const [catalog, setCatalog] = useState<PiCapableProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { itemCount, totalQty, piQty, total } = useApp();
 
-  // Filter choices, read from the page address
   const cat = searchParams.get('cat') || '';
   const pub = searchParams.get('pub') || '';
   const priceBand = searchParams.get('price') || '';
@@ -95,7 +82,6 @@ function SearchContent() {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const activeFilterCount = [cat, pub, priceBand, authorFilter, illusFilter, piMode].filter(Boolean).length;
 
-  // Change one or more filters (a null value removes it) and keep the search text
   const setFilters = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams.toString());
     for (const [key, value] of Object.entries(changes)) {
@@ -128,7 +114,6 @@ function SearchContent() {
   }, [authorFilter, illusFilter]);
   useEffect(() => () => { if (typingTimer.current) clearTimeout(typingTimer.current); }, []);
 
-  // Fetch the real CSV catalog on load
   useEffect(() => {
     async function loadData() {
       try {
@@ -143,21 +128,18 @@ function SearchContent() {
     loadData();
   }, []);
 
-  //Logout event handler. Clears session data and redirects to the login page.
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
-    sessionStorage.clear(); // Clears userEmail and all tab session data
-    window.location.href = withBase('/'); // Forces a full reload back to the login page
+    sessionStorage.clear();
+    window.location.href = withBase('/');
   };
 
-  // Search form submission handler. Redirects to the search page with the query.
-  const handleSearchSubmit = (e: React.FormEvent) => { // Handle search form submission
+  const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // An empty search shows the whole catalog
     router.push(searchQuery.trim() ? `/search?q=${encodeURIComponent(searchQuery)}` : '/search');
   };
 
-  // Search: every word typed must match the title, author, illustrator, publisher or type
   const { results, categories, publishers } = useMemo(() => {
     const normQuery = normalize(query);
     const terms = normQuery ? normQuery.split(' ') : [];
@@ -172,12 +154,10 @@ function SearchContent() {
         [item.title, clean(item.author), clean(item.illustrator), publisherOf(item), clean(item.type)].join(' ')
       );
 
-      // Each typed word must match the START of a word (so "man" finds "Man" and "Manga" but not "Woman").
-      // Neighbouring words are also joined, so "spiderman" finds "Spider-Man" and "xmen" finds "X-Men".
       const words = haystack.split(' ');
       const searchable = words.concat(words.slice(1).map((w, i) => words[i] + w));
       if (!terms.every((t) => searchable.some((w) => w.startsWith(t)))) continue;
-      let score = 1; // matched only through author, publisher or type
+      let score = 1;
       if (terms.length) {
         if (title.startsWith(normQuery)) score = 4;
         else if (title.includes(normQuery)) score = 3;
@@ -187,7 +167,6 @@ function SearchContent() {
     }
     const matches = scored.map((s) => s.item);
 
-    // Does an item pass the chosen filters? "skip" leaves one out so its own menu can show the other choices.
     const passes = (item: PiCapableProduct, skip?: FacetKey) => {
       if (skip !== 'cat' && cat && categoryOf(item) !== cat) return false;
       if (skip !== 'pub' && pub && publisherOf(item) !== pub) return false;
@@ -199,23 +178,19 @@ function SearchContent() {
       return true;
     };
 
-    // Comparison functions for sorting products by title and price.
     const byTitle = (a: PiCapableProduct, b: PiCapableProduct) =>
       (a.title || '').localeCompare(b.title || '', undefined, { numeric: true, sensitivity: 'base' });
     const byPrice = (dir: 1 | -1) => (a: PiCapableProduct, b: PiCapableProduct) => {
-      // price inquiries (no price) always go last
       if (isPriceInquiry(a) !== isPriceInquiry(b)) return isPriceInquiry(a) ? 1 : -1;
       return dir * (Number(a.price) - Number(b.price)) || byTitle(a, b);
     };
 
-    // Filter and sort the matching products.
     const filtered = scored.filter((s) => passes(s.item));
     if (sort === 'title') filtered.sort((a, b) => byTitle(a.item, b.item));
     else if (sort === 'low') filtered.sort((a, b) => byPrice(1)(a.item, b.item));
     else if (sort === 'high') filtered.sort((a, b) => byPrice(-1)(a.item, b.item));
     else filtered.sort((a, b) => b.score - a.score || byTitle(a.item, b.item));
 
-    // Menu choices with how many items each would give (a chosen value stays listed even at 0)
     const withChosen = (counts: Map<string, number>, chosen: string) => {
       if (chosen && !counts.has(chosen)) counts.set(chosen, 0);
       return Array.from(counts.entries());
@@ -237,7 +212,6 @@ function SearchContent() {
 
   const filteredProducts = results;
 
-  // Related searches: authors found in the results, skipping blanks
   const relatedSearches = Array.from(
     new Set(filteredProducts.map((item) => clean(item.author)).filter(Boolean))
   ).slice(0, 4);
@@ -250,10 +224,8 @@ function SearchContent() {
     );
   }
 
-  // Design assets of search page including the background, colors, buttons, headers, subtext, and others
   return (
-    <div className="bg-blue-400 min-h-screen relative overflow-x-hidden">
-      {/* Sidebar Overlay */}
+    <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -261,7 +233,6 @@ function SearchContent() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -321,29 +292,28 @@ function SearchContent() {
               Online Deals
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-- Timely orders qualify for discount (see below)
+              - Timely orders qualify for discount (see below)
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-- There must be 15 items ordered in a month to qualify for a discount
+              - There must be 15 items ordered in a month to qualify for a discount
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-- Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
+              - Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-- 10% discount: order must be paid in full by the 22nd of that order month.
+              - 10% discount: order must be paid in full by the 22nd of that order month.
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-- 5% discount: order must be paid in full by the 15th of the following month.
+              - 5% discount: order must be paid in full by the 15th of the following month.
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-- No discount is offered on items ordered from the archived catalogs.
+              - No discount is offered on items ordered from the archived catalogs.
             </p>
           </div>
 
           <CatalogLinks />
 
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
-            {/* Saved Orders button in side panel (names do not match currently) */}
             <button
               onClick={() => {
                 router.push('/reoccurringOrder');
@@ -354,7 +324,6 @@ function SearchContent() {
               Saved Orders
             </button>
 
-            {/* not live on any page */}
             <button
               onClick={() => {
                 router.push('/aboutTheDevs');
@@ -376,8 +345,8 @@ function SearchContent() {
         </div>
       </aside>
 
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white p-3 shadow-md">
+      {/* Fixed Header */}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
         <div className="flex items-center justify-between relative">
           <button
             onClick={() => setIsSidebarOpen(true)}
@@ -394,7 +363,6 @@ function SearchContent() {
             </a>
           </h1>
 
-          {/* Shopping Cart Icon */}
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -418,25 +386,29 @@ function SearchContent() {
           </button>
         </div>
 
-        {/* Connected Search Form */}
         <form onSubmit={handleSearchSubmit} className="mt-2.5 relative w-full max-w-lg mx-auto">
           <input
             type="text"
             className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
             placeholder="Search comics, collectibles, items..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)} // Update the search query as the user types
+            onChange={(e) => setSearchQuery(e.target.value)}
           />
         </form>
       </header>
 
-      {/* White Subheader Bar */}
-      <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
-        <span>Items: {itemCount}</span>
-        <span>Qty: {totalQty}</span>
-        {piQty > 0 && <span>PI: {piQty}</span>}
-        <span>Total: ${total.toFixed(2)}</span>
+      {/* Fixed White Subheader Bar */}
+      <div className="fixed top-[98px] left-0 right-0 z-20 px-3">
+        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+          <span>Items: {itemCount}</span>
+          <span>Qty: {totalQty}</span>
+          {piQty > 0 && <span>PI: {piQty}</span>}
+          <span>Total: ${total.toFixed(2)}</span>
+        </div>
       </div>
+
+      {/* Top clearance for fixed header + subheader */}
+      <div className="pt-40" />
 
       {/* Main Content */}
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
@@ -469,7 +441,6 @@ function SearchContent() {
           </>
         )}
 
-        {/* Filter and sort controls */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -493,7 +464,6 @@ function SearchContent() {
           </select>
         </div>
 
-        {/* Filter panel for category, publisher, and price filters */}
         {filtersOpen && (
           <div id="search-filters" className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-3 text-xs text-[#1b2a4a]">
             <div className="space-y-1">
@@ -616,7 +586,6 @@ function SearchContent() {
           </div>
         )}
 
-        {/* Chosen filters, so they can be removed without opening the panel */}
         {activeFilterCount > 0 && (
           <div className="flex flex-wrap gap-2">
             {(
@@ -646,8 +615,7 @@ function SearchContent() {
           </div>
         )}
 
-        {/* Related Searches Pills */}
-        {!browsingAll && relatedSearches.length > 0 && (
+        {relatedSearches.length > 0 && (
           <div className="mb-4">
             <span className="text-xs text-[#1b2a4a] font-semibold block mb-2">Related Searches:</span>
             <div className="flex flex-wrap gap-2">
@@ -664,7 +632,6 @@ function SearchContent() {
           </div>
         )}
 
-        {/* Item Listings Grid */}
         <div className="grid grid-cols-1 gap-4">
           {filteredProducts.slice(0, visibleCount).map((item, index) => {
             const itemIsPi = isPriceInquiry(item);
@@ -698,7 +665,7 @@ function SearchContent() {
                       )}
                       {itemIsPi && (
                         <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 border border-orange-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                         ✱ PI Item
+                          ✱ PI Item
                         </span>
                       )}
                     </div>
@@ -765,6 +732,8 @@ function SearchContent() {
           </div>
         )}
       </main>
+
+      <ScrollToTop />
     </div>
   );
 }
