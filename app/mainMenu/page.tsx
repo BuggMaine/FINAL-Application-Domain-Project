@@ -258,6 +258,15 @@ export default function MenuPage() {
       <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
         <CatalogPicker />
 
+        {/* Lists every item of the chosen catalog (the Search page with no search words) */}
+        <button
+          type="button"
+          onClick={() => router.push('/search')}
+          className="w-full bg-[#1b2a4a] hover:bg-[#283e6d] text-white text-sm font-bold py-2.5 rounded-2xl shadow-sm transition active:scale-95"
+        >
+          Browse the whole catalog
+        </button>
+
         <div className="text-center">
           <div className="inline-flex items-center gap-3">
             <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight">

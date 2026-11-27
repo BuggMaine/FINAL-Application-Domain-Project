@@ -4,10 +4,10 @@ import CatalogLinks from '@/app/components/CatalogLinks';
 import AddToOrder from '@/app/components/AddToOrder';
 import CatalogPicker from '@/app/components/CatalogPicker';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { getCatalogFromCSV, Product } from '@/app/data/catalog';
+import { getCatalogFromCSV, catalogLabel, Product } from '@/app/data/catalog';
 import { useApp, isPI, formatPiTitle } from '@/app/context/AppContext';
 import { withBase } from '@/app/lib/paths';
 
@@ -15,7 +15,8 @@ type PiCapableProduct = Product & { pi?: boolean };
 
 // ---------------------------------------------------------------------------
 // Search filters
-// All filter choices live in the page address (?q=...&cat=...&pub=...&price=...&hidepi=1&sort=...)
+// All filter choices live in the page address (?q=...&cat=...&pub=...&author=...&illus=...&price=...&pi=only|hide&sort=...)
+// With no search words the page lists the whole catalog ("Browse all").
 // so pressing Back from a product page returns to the same filtered list.
 // ---------------------------------------------------------------------------
 const PAGE_SIZE = 40; // how many results to draw at a time (the catalog has ~2,000 items)
@@ -48,6 +49,18 @@ const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' 
 
 type FacetKey = 'cat' | 'pub';
 
+// A cell can hold several names ("Mark Waid, Chris Samnee"). Split them so each person can be suggested on their own.
+const namesIn = (value?: string) => clean(value).split(',').map((n) => n.trim()).filter(Boolean);
+
+// The names that appear most often in a column, for the suggestion lists of the Author and Illustrator filters
+function popularNames(items: PiCapableProduct[], valueOf: (item: PiCapableProduct) => string | undefined) {
+  const counts = new Map<string, number>();
+  for (const item of items) for (const name of namesIn(valueOf(item))) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+}
+
+type PiMode = '' | 'only' | 'hide';
+
 function countBy(items: PiCapableProduct[], keyOf: (item: PiCapableProduct) => string) {
   const counts = new Map<string, number>();
   for (const item of items) {
@@ -72,11 +85,15 @@ function SearchContent() {
   const cat = searchParams.get('cat') || '';
   const pub = searchParams.get('pub') || '';
   const priceBand = searchParams.get('price') || '';
-  const hidePI = searchParams.get('hidepi') === '1';
+  const authorFilter = searchParams.get('author') || '';
+  const illusFilter = searchParams.get('illus') || '';
+  // PI items: all (default), only the PI ones, or hide them. An older link with hidepi=1 still means "hide".
+  const piParam = searchParams.get('pi');
+  const piMode: PiMode = piParam === 'only' ? 'only' : piParam === 'hide' || searchParams.get('hidepi') === '1' ? 'hide' : '';
   const sort = SORTS.some((s) => s.key === searchParams.get('sort')) ? (searchParams.get('sort') as string) : 'relevance';
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const activeFilterCount = [cat, pub, priceBand, hidePI ? '1' : ''].filter(Boolean).length;
+  const activeFilterCount = [cat, pub, priceBand, authorFilter, illusFilter, piMode].filter(Boolean).length;
 
   // Change one or more filters (a null value removes it) and keep the search text
   const setFilters = (changes: Record<string, string | null>) => {
@@ -88,7 +105,28 @@ function SearchContent() {
     setVisibleCount(PAGE_SIZE);
     router.replace(`/search?${next.toString()}`, { scroll: false });
   };
-  const clearFilters = () => setFilters({ cat: null, pub: null, price: null, hidepi: null });
+  const clearFilters = () => setFilters({ cat: null, pub: null, price: null, author: null, illus: null, pi: null, hidepi: null });
+
+  // Author and Illustrator are typed. The address is updated a moment after typing stops, so each letter does not refilter the list.
+  const [authorInput, setAuthorInput] = useState(authorFilter);
+  const [illusInput, setIllusInput] = useState(illusFilter);
+  const lastSent = useRef({ author: authorFilter, illus: illusFilter });
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typeFilter = (key: 'author' | 'illus', value: string) => {
+    if (key === 'author') setAuthorInput(value);
+    else setIllusInput(value);
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => {
+      lastSent.current[key] = value.trim();
+      setFilters({ [key]: value.trim() || null });
+    }, 350);
+  };
+  // If the address changes some other way (Clear all filters, a chip's x, Back), show that in the boxes
+  useEffect(() => {
+    if (authorFilter !== lastSent.current.author) { lastSent.current.author = authorFilter; setAuthorInput(authorFilter); }
+    if (illusFilter !== lastSent.current.illus) { lastSent.current.illus = illusFilter; setIllusInput(illusFilter); }
+  }, [authorFilter, illusFilter]);
+  useEffect(() => () => { if (typingTimer.current) clearTimeout(typingTimer.current); }, []);
 
   // Fetch the real CSV catalog on load
   useEffect(() => {
@@ -115,9 +153,8 @@ function SearchContent() {
   // Search form submission handler. Redirects to the search page with the query.
   const handleSearchSubmit = (e: React.FormEvent) => { // Handle search form submission
     e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
-    }
+    // An empty search shows the whole catalog
+    router.push(searchQuery.trim() ? `/search?q=${encodeURIComponent(searchQuery)}` : '/search');
   };
 
   // Search: every word typed must match the title, author, illustrator, publisher or type
@@ -125,6 +162,8 @@ function SearchContent() {
     const normQuery = normalize(query);
     const terms = normQuery ? normQuery.split(' ') : [];
     const band = PRICE_BANDS.find((b) => b.key === priceBand);
+    const authorNorm = normalize(authorFilter);
+    const illusNorm = normalize(illusFilter);
 
     const scored: { item: PiCapableProduct; score: number }[] = [];
     for (const item of catalog) {
@@ -153,7 +192,10 @@ function SearchContent() {
       if (skip !== 'cat' && cat && categoryOf(item) !== cat) return false;
       if (skip !== 'pub' && pub && publisherOf(item) !== pub) return false;
       if (band && !(Number(item.price) >= band.min && Number(item.price) < band.max)) return false;
-      if (hidePI && isPriceInquiry(item)) return false;
+      if (piMode === 'hide' && isPriceInquiry(item)) return false;
+      if (piMode === 'only' && !isPriceInquiry(item)) return false;
+      if (authorNorm && !normalize(clean(item.author)).includes(authorNorm)) return false;
+      if (illusNorm && !normalize(clean(item.illustrator)).includes(illusNorm)) return false;
       return true;
     };
 
@@ -185,7 +227,13 @@ function SearchContent() {
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
     );
     return { results: filtered.map((s) => s.item), categories, publishers };
-  }, [catalog, query, cat, pub, priceBand, hidePI, sort]);
+  }, [catalog, query, cat, pub, priceBand, piMode, authorFilter, illusFilter, sort]);
+
+  // Suggestions for the Author and Illustrator boxes come from the whole catalog, not just the current results
+  const authorNames = useMemo(() => popularNames(catalog, (i) => i.author), [catalog]);
+  const illustratorNames = useMemo(() => popularNames(catalog, (i) => i.illustrator), [catalog]);
+  const catalogName = catalog[0]?.catalog ? catalogLabel(catalog[0].catalog) : '';
+  const browsingAll = query.trim() === '';
 
   const filteredProducts = results;
 
@@ -402,8 +450,24 @@ function SearchContent() {
           </button>
         </div>
 
-        <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for &ldquo;{query}&rdquo;</h1>
-        <p className="text-xs text-slate-800">Found {filteredProducts.length} items</p>
+        {browsingAll ? (
+          <>
+            <h1 className="text-xl font-bold text-[#1b2a4a]">Browse the whole catalog</h1>
+            <p className="text-xs text-slate-800">
+              {activeFilterCount > 0
+                ? `${filteredProducts.length} of ${catalog.length} items${catalogName ? ` in ${catalogName}` : ''}`
+                : `${catalog.length} items${catalogName ? ` in ${catalogName}` : ''}`}
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for &ldquo;{query}&rdquo;</h1>
+            <p className="text-xs text-slate-800">
+              Found {filteredProducts.length} items{' '}
+              <Link href="/search" className="text-blue-700 underline font-semibold">Browse the whole catalog</Link>
+            </p>
+          </>
+        )}
 
         {/* Filter and sort controls */}
         <div className="flex items-center gap-2">
@@ -483,15 +547,66 @@ function SearchContent() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 font-medium">
+            <div className="space-y-1">
+              <label htmlFor="filter-author" className="font-semibold block">Author</label>
               <input
-                type="checkbox"
-                checked={hidePI}
-                onChange={(e) => setFilters({ hidepi: e.target.checked ? '1' : null })}
-                className="h-4 w-4"
+                id="filter-author"
+                type="text"
+                list="author-names"
+                autoComplete="off"
+                value={authorInput}
+                onChange={(e) => typeFilter('author', e.target.value)}
+                placeholder="Type a name, e.g. Mark Waid"
+                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
               />
-              Hide items without a price yet
-            </label>
+              <datalist id="author-names">
+                {authorNames.slice(0, 500).map((name) => <option key={name} value={name} />)}
+              </datalist>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="filter-illustrator" className="font-semibold block">Illustrator</label>
+              <input
+                id="filter-illustrator"
+                type="text"
+                list="illustrator-names"
+                autoComplete="off"
+                value={illusInput}
+                onChange={(e) => typeFilter('illus', e.target.value)}
+                placeholder="Type a name, e.g. Chris Samnee"
+                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
+              />
+              <datalist id="illustrator-names">
+                {illustratorNames.slice(0, 500).map((name) => <option key={name} value={name} />)}
+              </datalist>
+            </div>
+
+            <div className="space-y-1">
+              <span className="font-semibold block">PI items (price to be confirmed)</span>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: '', label: 'All items' },
+                    { key: 'only', label: 'PI items only' },
+                    { key: 'hide', label: 'Hide PI items' },
+                  ] as { key: PiMode; label: string }[]
+                ).map((option) => (
+                  <button
+                    key={option.key || 'all'}
+                    type="button"
+                    aria-pressed={piMode === option.key}
+                    onClick={() => setFilters({ pi: option.key || null, hidepi: null })}
+                    className={`px-3 py-1.5 rounded-full border font-medium transition ${
+                      piMode === option.key
+                        ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                        : 'bg-white text-[#1b2a4a] border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {activeFilterCount > 0 && (
               <button type="button" onClick={clearFilters} className="text-blue-600 underline font-medium">
@@ -509,7 +624,10 @@ function SearchContent() {
                 cat && { label: cat, clear: { cat: null } },
                 pub && { label: pub, clear: { pub: null } },
                 priceBand && { label: PRICE_BANDS.find((b) => b.key === priceBand)?.label ?? priceBand, clear: { price: null } },
-                hidePI && { label: 'Priced items only', clear: { hidepi: null } },
+                authorFilter && { label: `Author: ${authorFilter}`, clear: { author: null } },
+                illusFilter && { label: `Illustrator: ${illusFilter}`, clear: { illus: null } },
+                piMode === 'only' && { label: 'PI items only', clear: { pi: null, hidepi: null } },
+                piMode === 'hide' && { label: 'PI items hidden', clear: { pi: null, hidepi: null } },
               ] as (false | '' | { label: string; clear: Record<string, null> })[]
             )
               .filter((chip) => Boolean(chip))
@@ -529,7 +647,7 @@ function SearchContent() {
         )}
 
         {/* Related Searches Pills */}
-        {relatedSearches.length > 0 && (
+        {!browsingAll && relatedSearches.length > 0 && (
           <div className="mb-4">
             <span className="text-xs text-[#1b2a4a] font-semibold block mb-2">Related Searches:</span>
             <div className="flex flex-wrap gap-2">
@@ -610,18 +728,29 @@ function SearchContent() {
         </div>
 
         {filteredProducts.length > visibleCount && (
-          <button
-            type="button"
-            onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-            className="w-full bg-white text-[#1b2a4a] text-xs font-bold py-2.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
-          >
-            Show {Math.min(PAGE_SIZE, filteredProducts.length - visibleCount)} more ({filteredProducts.length - visibleCount} left)
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+              className="flex-1 bg-white text-[#1b2a4a] text-xs font-bold py-2.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
+            >
+              Show {Math.min(PAGE_SIZE, filteredProducts.length - visibleCount)} more ({filteredProducts.length - visibleCount} left)
+            </button>
+            {filteredProducts.length - visibleCount > PAGE_SIZE && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount(filteredProducts.length)}
+                className="bg-[#1b2a4a] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm hover:bg-[#1b2a4a]/80 transition"
+              >
+                Show all
+              </button>
+            )}
+          </div>
         )}
 
         {filteredProducts.length === 0 && (
           <div className="text-center py-16 bg-white rounded-2xl p-6 shadow-sm">
-            <p className="text-slate-600 text-xs mb-2">No items found matching your search.</p>
+            <p className="text-slate-600 text-xs mb-2">{browsingAll ? 'No items match these filters.' : 'No items found matching your search.'}</p>
             {activeFilterCount > 0 && (
               <button type="button" onClick={clearFilters} className="text-xs text-blue-600 underline font-medium block mx-auto mb-2">
                 Clear filters
