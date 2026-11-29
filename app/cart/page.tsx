@@ -21,7 +21,6 @@ export default function CartPage() {
     removeFromCart,
     clearCart,
     total,
-    saveCartAsReoccurring,
     recordSentOrder,
     addRecurringSeries,
     orderNote,
@@ -221,7 +220,7 @@ export default function CartPage() {
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Saved Orders
+              Recurring Orders
             </button>
 
             <button
@@ -314,7 +313,7 @@ export default function CartPage() {
                     Recurring order requested: <span className="font-bold">{r.series}</span>, every new issue after #{r.last_issue}.
                   </p>
                 ))}
-                <p className="text-xs text-slate-600">The shop keeps your recurring list. Find it under &quot;Recurring Series&quot; on the Saved Orders page, where you can also stop it.</p>
+                <p className="text-xs text-slate-600">The shop keeps your recurring list. Find it under &quot;Recurring Orders&quot; in the side panel, where you can also stop it.</p>
               </div>
             )}
             {/* Post order message */}
@@ -526,25 +525,6 @@ export default function CartPage() {
                 >
                   {busy ? 'Placing your order...' : 'Complete Order'}
                 </button>
-
-                <p className="text-xs text-slate-500 text-center">OR</p>
-
-                  {/* details for order setting (reoccurring). */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveCartAsReoccurring();
-                    alert('Your order has been saved to Reoccurring Orders (Check Side Panel)');
-                  }}
-                  disabled={busy}
-                  className="w-full bg-amber-300 text-[#1b2a4a] font-bold py-2.5 rounded-xl hover:bg-amber-200 disabled:opacity-60"
-                >
-                  {busy ? 'Saving your order...' : 'Save Order'}
-                </button>
-
-                <p className="text-xs text-slate-500 text-center">
-                  Your order will be saved in &quot;Saved Orders&quot; on the side panel.
-                </p>
               </form>
             )}
 

@@ -78,13 +78,14 @@ function SearchContent() {
   const priceBand = searchParams.get('price') || '';
   const authorFilter = searchParams.get('author') || '';
   const illusFilter = searchParams.get('illus') || '';
+  const seriesFilter = (searchParams.get('series') || '').trim(); // one series (the Title Keyword), opened from Recurring Orders
   // PI items: all (default), only the PI ones, or hide them. An older link with hidepi=1 still means "hide".
   const piParam = searchParams.get('pi');
   const piMode: PiMode = piParam === 'only' ? 'only' : piParam === 'hide' || searchParams.get('hidepi') === '1' ? 'hide' : '';
   const sort = SORTS.some((s) => s.key === searchParams.get('sort')) ? (searchParams.get('sort') as string) : 'relevance';
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const activeFilterCount = [cat, pub, priceBand, authorFilter, illusFilter, piMode].filter(Boolean).length;
+  const activeFilterCount = [cat, pub, priceBand, authorFilter, illusFilter, seriesFilter, piMode].filter(Boolean).length;
 
   const setFilters = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -95,7 +96,7 @@ function SearchContent() {
     setVisibleCount(PAGE_SIZE);
     router.replace(`/search?${next.toString()}`, { scroll: false });
   };
-  const clearFilters = () => setFilters({ cat: null, pub: null, price: null, author: null, illus: null, pi: null, hidepi: null });
+  const clearFilters = () => setFilters({ cat: null, pub: null, price: null, author: null, illus: null, series: null, pi: null, hidepi: null });
 
   // Author and Illustrator are typed. The address is updated a moment after typing stops, so each letter does not refilter the list.
   const [authorInput, setAuthorInput] = useState(authorFilter);
@@ -150,6 +151,7 @@ function SearchContent() {
     const band = PRICE_BANDS.find((b) => b.key === priceBand);
     const authorNorm = normalize(authorFilter);
     const illusNorm = normalize(illusFilter);
+    const seriesNorm = normalize(seriesFilter);
 
     const scored: { item: PiCapableProduct; score: number }[] = [];
     for (const item of catalog) {
@@ -179,6 +181,7 @@ function SearchContent() {
       if (piMode === 'only' && !isPriceInquiry(item)) return false;
       if (authorNorm && !normalize(clean(item.author)).includes(authorNorm)) return false;
       if (illusNorm && !normalize(clean(item.illustrator)).includes(illusNorm)) return false;
+      if (seriesNorm && normalize(item.keyword ?? '') !== seriesNorm) return false;
       return true;
     };
 
@@ -193,6 +196,7 @@ function SearchContent() {
     if (sort === 'title') filtered.sort((a, b) => byTitle(a.item, b.item));
     else if (sort === 'low') filtered.sort((a, b) => byPrice(1)(a.item, b.item));
     else if (sort === 'high') filtered.sort((a, b) => byPrice(-1)(a.item, b.item));
+    else if (seriesFilter) filtered.sort((a, b) => (a.item.issue ?? 0) - (b.item.issue ?? 0) || byTitle(a.item, b.item)); // a series reads in issue order
     else filtered.sort((a, b) => b.score - a.score || byTitle(a.item, b.item));
 
     const withChosen = (counts: Map<string, number>, chosen: string) => {
@@ -206,7 +210,7 @@ function SearchContent() {
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
     );
     return { results: filtered.map((s) => s.item), categories, publishers };
-  }, [catalog, query, cat, pub, priceBand, piMode, authorFilter, illusFilter, sort]);
+  }, [catalog, query, cat, pub, priceBand, piMode, authorFilter, illusFilter, seriesFilter, sort]);
 
   // Suggestions for the Author and Illustrator boxes come from the whole catalog, not just the current results
   const authorNames = useMemo(() => popularNames(catalog, (i) => i.author), [catalog]);
@@ -325,7 +329,7 @@ function SearchContent() {
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Saved Orders
+              Recurring Orders
             </button>
 
             <button
@@ -428,7 +432,7 @@ function SearchContent() {
 
         {browsingAll ? (
           <>
-            <h1 className="text-xl font-bold text-[#1b2a4a]">Browse the whole catalog</h1>
+            <h1 className="text-xl font-bold text-[#1b2a4a]">{seriesFilter ? `Series: ${seriesFilter}` : 'Browse the whole catalog'}</h1>
             <p className="text-xs text-slate-800">
               {activeFilterCount > 0
                 ? `${filteredProducts.length} of ${catalog.length} items${catalogName ? ` in ${catalogName}` : ''}`
@@ -596,6 +600,7 @@ function SearchContent() {
               [
                 cat && { label: cat, clear: { cat: null } },
                 pub && { label: pub, clear: { pub: null } },
+                seriesFilter && { label: `Series: ${seriesFilter}`, clear: { series: null } },
                 priceBand && { label: PRICE_BANDS.find((b) => b.key === priceBand)?.label ?? priceBand, clear: { price: null } },
                 authorFilter && { label: `Author: ${authorFilter}`, clear: { author: null } },
                 illusFilter && { label: `Illustrator: ${illusFilter}`, clear: { illus: null } },

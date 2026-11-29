@@ -5,8 +5,9 @@
 
 import CatalogLinks from '@/app/components/CatalogLinks';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useApp, isPI, lineTotal } from '@/app/context/AppContext';
+import { useApp, lineTotal } from '@/app/context/AppContext';
 import { getCatalogFromCSV, Product } from '@/app/data/catalog';
 import { withBase } from '@/app/lib/paths';
 import { requestItemRemoval, stopRecurringSeries } from '@/app/lib/api';
@@ -78,6 +79,9 @@ function RecurringSection() {
                   <span className="text-[#1b2a4a] text-sm font-bold break-words">{s.keyword}</span>
                 </label>
                 <p className="text-slate-600 text-xs">Last ordered: #{s.lastIssue}</p>
+                <Link href={`/search?series=${encodeURIComponent(s.keyword)}`} className="block text-xs text-blue-700 font-semibold underline">
+                  View all issues of this series
+                </Link>
                 {next ? (
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-emerald-700 text-xs font-semibold">#{next.issue} is in this month&apos;s catalog</p>
@@ -133,13 +137,14 @@ function SentOrdersSection({ orders, onRequested }: { orders: SentOrder[]; onReq
 
   return (
     <section className="space-y-3 pt-4">
-      <h3 className="text-lg text-center font-bold text-[#1b2a4a]">Sent Orders</h3>
+      <h3 className="text-lg text-center font-bold text-[#1b2a4a]">Remove an Ordered Item</h3>
+      <p className="text-xs text-white text-center">Orders you sent from this browser. Remove asks the shop to take that item off.</p>
       {message && <p role="status" className="text-sm font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 rounded-md p-2">{message}</p>}
       {error && <p role="alert" className="text-sm font-semibold text-red-800 bg-red-100 border border-red-300 rounded-md p-2">{error}</p>}
       {orders.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
           <p className="text-slate-500 text-sm">No sent orders in this browser yet.</p>
-          <p className="text-slate-400 text-xs mt-1">After you complete an order, a copy shows here so you can ask the shop to remove an item.</p>
+          <p className="text-slate-400 text-xs mt-1">After you complete an order, its items show here so you can ask the shop to remove one.</p>
         </div>
       ) : (
         orders.map((order) => (
@@ -179,15 +184,7 @@ export default function MenuPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const router = useRouter();
-  const { reoccurringOrders, removeReoccurringOrder, clearReoccurringOrders, addToCart, cart, orderNote, setOrderNote, itemCount, totalQty, piQty, total, sentOrders, markRemovalRequested } = useApp();
-
-  const reorderAll = () => {
-    for (const item of reoccurringOrders) {
-      if (cart.some((l) => l.id === item.id)) continue;
-      addToCart({ id: item.id, title: item.title, price: item.price, coverImage: item.coverImage, keyword: item.keyword, issue: item.issue || undefined, catalog: item.catalog }, item.quantity ?? 1);
-    }
-    router.push('/cart');
-  };
+  const { itemCount, totalQty, piQty, total, sentOrders, markRemovalRequested } = useApp();
 
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -299,7 +296,7 @@ export default function MenuPage() {
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Saved Orders
+              Recurring Orders
             </button>
 
             <button
@@ -395,80 +392,9 @@ export default function MenuPage() {
         <div className="flex justify-between items-center text-center"></div>
 
         <h2 className="text-2xl text-center font-bold text-[#1b2a4a] tracking-tight">
-          Saved Orders
+          Recurring Orders
         </h2>
-
-        {reoccurringOrders.length > 0 ? (
-          <div className="space-y-3">
-            <div className="space-y-2">
-              {reoccurringOrders.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm grid grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_1.5rem] items-center gap-2 box-border"
-                >
-                  <button
-                    type="button"
-                    className="text-left text-[#1b2a4a] text-sm font-semibold break-words cursor-pointer"
-                    onClick={() => router.push(`/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`)}
-                  >
-                    {item.title}
-                  </button>
-                  <p className="text-slate-700 text-xs font-semibold text-center">Qty: {item.quantity ?? 1}</p>
-                  <p className="text-emerald-600 font-bold text-sm text-right">
-                    {isPI(item.price) ? 'Price to be confirmed' : `$${lineTotal(item.price, item.quantity ?? 1).toFixed(2)}`}
-                    {!isPI(item.price) && (item.quantity ?? 1) > 1 && <span className="block text-slate-500 text-[11px] font-normal">${item.price.toFixed(2)} each</span>}
-                  </p>
-                  <button
-                    onClick={() => removeReoccurringOrder(item.id)}
-                    className="text-red-600 hover:text-red-500 font-bold text-sm transition-colors"
-                    title="Remove item"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            {reoccurringOrders.length > 0 && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
-                <label htmlFor="reorder-note" className="block text-xs font-semibold text-[#1b2a4a]">Message to the shop (optional)</label>
-                <textarea
-                  id="reorder-note"
-                  rows={2}
-                  maxLength={500}
-                  value={orderNote}
-                  onChange={(e) => setOrderNote(e.target.value)}
-                  className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a] text-sm"
-                  placeholder="Anything the shop should know about this reorder..."
-                />
-                <button
-                  type="button"
-                  onClick={reorderAll}
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm"
-                >
-                  Reorder these items
-                </button>
-                <p className="text-[11px] text-slate-500">Adds every saved item to your order, with its saved quantity, and takes you to checkout. Your message goes along in the email.</p>
-              </div>
-            )}
-
-            {reoccurringOrders.length > 0 && (
-              <button
-                onClick={clearReoccurringOrders}
-                className="w-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-3 px-4 rounded-xl transition shadow-sm text-center"
-              >
-                Clear All
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
-            <p className="text-slate-500 text-sm">You have no saved orders.</p>
-            <p className="text-slate-400 text-xs mt-1">
-              Save your cart on checkout. Access it here anytime!
-            </p>
-          </div>
-        )}
+        <p className="text-xs text-white">Series you set aside from your cart. Open one to see every issue in this month&apos;s catalog.</p>
 
         <RecurringSection />
         <SentOrdersSection orders={sentOrders} onRequested={markRemovalRequested} />

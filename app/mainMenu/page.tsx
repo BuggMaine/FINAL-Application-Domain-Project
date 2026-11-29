@@ -170,7 +170,7 @@ export default function MenuPage() {
               }}
               className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
             >
-              Saved Orders
+              Recurring Orders
             </button>
 
 {/* Dev team button */}
