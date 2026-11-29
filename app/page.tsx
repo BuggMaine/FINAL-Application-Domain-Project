@@ -1,4 +1,4 @@
-// This is the main page for the application
+// This is the login page for the application. Holds the login email and routes to main menu.
 'use client';
 
 import { useState, useEffect } from 'react'; // React hooks for state and side effects

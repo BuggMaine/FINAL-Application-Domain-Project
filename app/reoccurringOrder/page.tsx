@@ -1,3 +1,6 @@
+//Page for reoccurring orders. Currently being reworked. Orders are saved regarding series name, not series issue/volume/release. Allows users to resubmit for the current ordered comic.
+
+
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';

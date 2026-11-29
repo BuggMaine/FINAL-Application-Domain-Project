@@ -1,3 +1,6 @@
+//Page for orders placed. Contains the message delivered to customer post order.
+
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -71,7 +74,7 @@ export default function OrderPlaced() {
         <div className="flex items-center justify-between relative min-h-12">
           <button onClick={() => setIsSidebarOpen(true)} className="text-white text-xl p-1" aria-label="Open Sidebar">☰</button>
           <h1 className="absolute left-1/2 -translate-x-1/2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {/* Dr no's logo */}
             <img src="/DRNOSlogo.png" alt="Dr. No's Comics and Games SuperStore Logo" className="h-12" />
           </h1>
         </div>

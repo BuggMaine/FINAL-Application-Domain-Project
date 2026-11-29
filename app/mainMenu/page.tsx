@@ -1,3 +1,6 @@
+//Main menu acting as front-face of application. User is sent here from login. Contains the featured items, the shuffle buttons, and acts as the middle branch of all working features.
+
+
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';
@@ -66,6 +69,7 @@ export default function MenuPage() {
     }
   };
 
+  {/* Everything below in the return pertains to sidepanel and header content, design, and logic */}
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
@@ -152,9 +156,12 @@ export default function MenuPage() {
               - No discount is offered on items ordered from the archived catalogs.
             </p>
           </div>
-
+ 
+           {/* Link for updated catalogs */} 
           <CatalogLinks />
 
+
+          {/* Router for reoccurring orders (Currently live as saved orders) */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <button
               onClick={() => {
@@ -166,6 +173,7 @@ export default function MenuPage() {
               Saved Orders
             </button>
 
+{/* Dev team button */}
             <button
               onClick={() => {
                 setIsSidebarOpen(false);
@@ -177,6 +185,7 @@ export default function MenuPage() {
               About the Dev Team
             </button>
 
+              {/* Sign out router */}
             <button
               onClick={handleLogout}
               className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
@@ -199,10 +208,11 @@ export default function MenuPage() {
           </button>
 
           <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {/* Dr No's logo */}
             <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
           </h1>
 
+              {/* Cart logic and router (cart icon) */}
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -226,6 +236,7 @@ export default function MenuPage() {
           </button>
         </div>
 
+            {/* On submit search handle for search bar */}
         <form onSubmit={handleSearchSubmit} className="mt-2.5 w-full max-w-lg mx-auto flex flex-col items-center gap-2">
           <input
             type="text"
@@ -263,12 +274,14 @@ export default function MenuPage() {
           Browse the whole catalog
         </button>
 
+            {/* Featured items text */}
         <div className="text-center">
           <div className="inline-flex items-center gap-3">
             <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight">
               Featured Items
             </h2>
 
+            {/* Shuffle button to re-list pre-established featured Items from client CSV */}
             <button
               type="button"
               onClick={handleRandomize}
@@ -279,6 +292,7 @@ export default function MenuPage() {
           </div>
         </div>
 
+{/* Design for PI and featured items outlines and info */}
         <div className="grid grid-cols-1 gap-4">
           {featuredItems.map((item) => {
             const itemIsPi = isPI(item.price, item.pi);

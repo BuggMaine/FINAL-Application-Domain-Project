@@ -1,3 +1,5 @@
+//Product list for selected items. Contains the image, author, illustrator, description, and checkout info. Can be access from search window, featured items in Main menu, the cart, and reocrruing order (currently saved order)
+
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';

@@ -1,11 +1,15 @@
+//Search page. Contains filters, holds items for CSVs, contains search field, and allows users to select and open product detailds.
+
+
 'use client';
 
 import CatalogLinks from '@/app/components/CatalogLinks';
 import AddToOrder from '@/app/components/AddToOrder';
 import CatalogPicker from '@/app/components/CatalogPicker';
 import ScrollToTop from '../components/ScrollToTop';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo,useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+
 import Link from 'next/link';
 import { getCatalogFromCSV, catalogLabel, Product } from '@/app/data/catalog';
 import { useApp, isPI, formatPiTitle } from '@/app/context/AppContext';

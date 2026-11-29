@@ -12,7 +12,7 @@ import { getCatalogName } from '@/app/data/catalog';
 
 type CheckoutCartItem = CartItem & { recurring?: boolean };
 
-export default function CartPage() {
+export default function CartPage() { 
   const router = useRouter();
   const {
     ready,
@@ -123,6 +123,7 @@ export default function CartPage() {
     }
   }, []);
 
+  {/* Everything below until the next comment handles sidepanel and header design, logic, and content. */}
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
@@ -234,6 +235,7 @@ export default function CartPage() {
               About the Dev Team
             </button>
 
+              {/* Sign out logic */}
             <button
               onClick={handleLogout}
               className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
@@ -246,6 +248,7 @@ export default function CartPage() {
 
       {/* Fixed Header */}
       <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
+        {/* Side panel trigger */}
         <div className="flex items-center justify-between relative">
           <button
             onClick={() => setIsSidebarOpen(true)}
@@ -255,16 +258,18 @@ export default function CartPage() {
             ☰
           </button>
 
+              {/* Main menu router */}
           <button
             onClick={() => router.push('/mainMenu')}
             className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap focus:outline-none cursor-pointer"
             aria-label="Back to Main Menu"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {/* Dr No's store logo */}
             <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
           </button>
         </div>
 
+        {/* Search logic */}
         <form onSubmit={handleSearchSubmit} className="mt-2.5 relative w-full max-w-lg mx-auto">
           <input
             type="text"
@@ -290,6 +295,7 @@ export default function CartPage() {
       <div className="pt-40" />
 
       <main className="p-5 max-w-md mx-auto space-y-4 mt-2 pb-12">
+        {/* Receipt logic */}
         {done ? (
           <div className="bg-white rounded-2xl p-5 shadow-sm space-y-3 text-center">
             <h2 className="text-2xl font-bold text-[#1b2a4a]">Order complete</h2>
@@ -311,11 +317,14 @@ export default function CartPage() {
                 <p className="text-xs text-slate-600">The shop keeps your recurring list. Find it under &quot;Recurring Series&quot; on the Saved Orders page, where you can also stop it.</p>
               </div>
             )}
+            {/* Post order message */}
             <p className="text-slate-700 text-sm">
               Items with a price total <span className="font-bold">${done.total.toFixed(2)}</span>
               {piCount > 0 && ` (plus ${piCount} PI ${piCount === 1 ? 'item' : 'items'}, price confirmed by the shop)`}. There
               is no payment in the app: Dr. No&apos;s will contact you by email.
             </p>
+
+            {/* Button that hyperlinks back to mainmenu after order is completed */}
             <p className="text-slate-500 text-xs">We do not keep your email or your order. Enter your email again next time.</p>
             <button onClick={() => router.push('/mainMenu')} className="w-full bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-700">
               Keep Shopping
@@ -324,7 +333,7 @@ export default function CartPage() {
         ) : (
           <>
             <h2 className="text-2xl font-bold text-[#1b2a4a] text-center">Your Cart</h2>
-
+{/* Condition for empoty carts */}
             {ready && items.length === 0 && (
               <div className="bg-white text-[#1b2a4a] text-center font-bold rounded-full shadow-md py-3 px-6">
                 Your cart is empty.
@@ -333,86 +342,107 @@ export default function CartPage() {
 
             {items.map((line) => {
               const itemIsPi = isPI(line.price, line.pi);
+              const productHref = `/product?id=${encodeURIComponent(line.id)}${line.catalog ? `&catalog=${encodeURIComponent(line.catalog)}` : ''}`;
               return (
-                <div key={line.id} className="bg-white rounded-2xl p-3 shadow-sm space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
+                <div key={line.id} className="bg-white rounded-2xl p-3 shadow-sm flex items-start gap-3">
+                {/* Hyperlink for images on product covers. Links to priduct detail pages */}
+                  {line.coverImage && (
                     <button
                       type="button"
-                      onClick={() =>
-                        router.push(
-                          `/product?id=${encodeURIComponent(line.id)}${line.catalog ? `&catalog=${encodeURIComponent(line.catalog)}` : ''}`
-                        )
-                      }
-                      className="text-left font-semibold hover:underline cursor-pointer focus:outline-none block"
+                      onClick={() => router.push(productHref)}
+                      className="shrink-0 focus:outline-none cursor-pointer"
+                      aria-label={`View ${line.title}`}
                     >
-                      <p className="text-[#1b2a4a] text-sm break-words">
-                        {formatPiTitle(line.title, itemIsPi)}
-                      </p>
-                    </button>
-
-                    {itemIsPi && (
-                      <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-800 border border-orange-300">
-                        PI Item
-                      </span>
-                    )}
-                  </div>
-
-                  <p
-                    className={
-                      itemIsPi
-                        ? 'text-orange-600 text-sm font-bold'
-                        : 'text-emerald-600 text-sm font-bold'
-                    }
-                  >
-                    {itemIsPi
-                      ? 'Price to be confirmed'
-                      : `$${lineTotal(line.price, line.quantity, line.pi).toFixed(2)}`}
-                    {!itemIsPi && line.quantity > 1 && (
-                      <span className="text-slate-500 text-xs font-normal">
-                        {' '}
-                        (${line.price.toFixed(2)} each)
-                      </span>
-                    )}
-                  </p>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      aria-label="Decrease quantity"
-                      onClick={() => updateQuantity(line.id, line.quantity - 1)}
-                      className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold"
-                    >
-                      −
-                    </button>
-                    <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>
-                    <button
-                      aria-label="Increase quantity"
-                      onClick={() => updateQuantity(line.id, line.quantity + 1)}
-                      className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold"
-                    >
-                      +
-                    </button>
-                    <button
-                      onClick={() => removeFromCart(line.id)}
-                      className="ml-auto text-xs text-red-600 font-semibold underline"
-                    >
-                      Remove
-                    </button>
-                  </div>
-
-                  {line.keyword && (line.issue ?? 0) > 0 && (
-                    <label className="flex items-start gap-2 pt-1 text-xs text-[#1b2a4a] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5"
-                        checked={!!line.recurring}
-                        onChange={(e) => setRecurring(line.id, e.target.checked)}
+                      {/* Imahes on product covers*/}
+                      <img
+                        src={line.coverImage}
+                        alt={line.title}
+                        className="h-20 w-14 object-contain rounded-md border border-slate-200 bg-white p-0.5 shadow-xs"
                       />
-                      <span>
-                        Also set aside every new issue of{' '}
-                        <span className="font-bold">{line.keyword}</span> for me (recurring order)
-                      </span>
-                    </label>
+                    </button>
                   )}
+
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                        {/* Clickable product name, redirects to product info */}
+                      <button
+                        type="button"
+                        onClick={() => router.push(productHref)}
+                        className="text-left font-semibold hover:underline cursor-pointer focus:outline-none block"
+                      >
+                        <p className="text-[#1b2a4a] text-sm break-words">
+                          {formatPiTitle(line.title, itemIsPi)}
+                        </p>
+                      </button>
+
+                      {itemIsPi && (
+                        <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-800 border border-orange-300">
+                          PI Item
+                        </span>
+                      )}
+                    </div>
+
+                      {/* Message set for PI items. sets color to orange text in cart.*/}
+                    <p
+                      className={
+                        itemIsPi
+                          ? 'text-orange-600 text-sm font-bold'
+                          : 'text-emerald-600 text-sm font-bold'
+                      }
+                    >
+                      {itemIsPi
+                        ? 'Price to be confirmed'
+                        : `$${lineTotal(line.price, line.quantity, line.pi).toFixed(2)}`}
+                      {!itemIsPi && line.quantity > 1 && (
+                        <span className="text-slate-500 text-xs font-normal">
+                          {' '}
+                          (${line.price.toFixed(2)} each)
+                        </span>
+                      )}
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                      {/* Buttons for changing quantity in cart (+, -) */}
+                      <button
+                        aria-label="Decrease quantity"
+                        onClick={() => updateQuantity(line.id, line.quantity - 1)}
+                        className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold"
+                      >
+                        −
+                      </button>
+                      <span className="text-sm w-6 text-center text-slate-800">{line.quantity}</span>
+                      <button
+                        aria-label="Increase quantity"
+                        onClick={() => updateQuantity(line.id, line.quantity + 1)}
+                        className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold"
+                      >
+                        +
+                      </button>
+                      {/* remove button */}
+                      <button
+                        onClick={() => removeFromCart(line.id)}
+                        className="ml-auto text-xs text-red-600 font-semibold underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+
+                        {/* Checklist fo rreoccurring orders. Pulls the name and sets to reoccurring if confirmed. */}
+                    {line.keyword && (line.issue ?? 0) > 0 && (
+                      <label className="flex items-start gap-2 pt-1 text-xs text-[#1b2a4a] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={!!line.recurring}
+                          onChange={(e) => setRecurring(line.id, e.target.checked)}
+                        />
+                        <span>
+                          Also set aside every new issue of{' '}
+                          <span className="font-bold">{line.keyword}</span> for me (recurring order)
+                        </span>
+                      </label>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -424,6 +454,7 @@ export default function CartPage() {
                   <span>${total.toFixed(2)}</span>
                 </div>
 
+                {/* Field for user name. Contains placeholder */}
                 <div className="space-y-1">
                   <label htmlFor="name" className="block text-xs font-semibold text-[#1b2a4a]">
                     Your name (required)
@@ -440,6 +471,7 @@ export default function CartPage() {
                   />
                 </div>
 
+                    {/* Field for user email on checkout. Contains placeholder */}
                 <div className="space-y-1">
                   <label htmlFor="email" className="block text-xs font-semibold text-[#1b2a4a]">
                     Your email (required)
@@ -457,6 +489,7 @@ export default function CartPage() {
                 </div>
 
                 <div className="space-y-1">
+                  {/* For custom message boxe. Contains text field and placeholder values */}
                   <label htmlFor="note" className="block text-xs font-semibold text-[#1b2a4a]">
                     Message to the shop (optional)
                   </label>
@@ -485,6 +518,7 @@ export default function CartPage() {
                   </p>
                 )}
 
+                  {/* Submit details for order. Contains loading message for stalled order, and confirmation message for completed orders. */}
                 <button
                   type="submit"
                   disabled={busy}
@@ -495,6 +529,7 @@ export default function CartPage() {
 
                 <p className="text-xs text-slate-500 text-center">OR</p>
 
+                  {/* details for order setting (reoccurring). */}
                 <button
                   type="button"
                   onClick={() => {
@@ -513,6 +548,8 @@ export default function CartPage() {
               </form>
             )}
 
+
+              {/* Return router for main menu */}
             <button
               onClick={() => router.push('/mainMenu')}
               className="mx-auto block text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"

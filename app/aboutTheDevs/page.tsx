@@ -1,6 +1,8 @@
+//Page to discuss a little about the overall project and the students responsible for creating it. Defined roles, goals, and other notable things regarding the project. 
+
 'use client';
 
-import ScrollToTop from '../components/ScrollToTop';
+import ScrollToTop from '../components/ScrollToTop'; 
 import CatalogLinks from '@/app/components/CatalogLinks';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -13,6 +15,7 @@ export default function AboutDevsPage() {
   const router = useRouter();
   const { itemCount, totalQty, piQty, total } = useApp();
 
+  
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
     sessionStorage.clear();
@@ -26,6 +29,7 @@ export default function AboutDevsPage() {
     }
   };
 
+  {/* Sidebar design and functionality plugins */}
   return (
     <div className="bg-blue-400 min-h-screen relative overflow-x-clip">
       {isSidebarOpen && (
@@ -39,11 +43,12 @@ export default function AboutDevsPage() {
         className={`fixed top-0 left-0 h-full w-64 bg-white text-black z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto box-border ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
-      >
+      > {/* Store info and other details found in side panel */}
         <div className="p-4 relative border-b border-slate-100">
           <h2 className="text-lg font-bold text-left text-[#1b2a4a]">
             Store Information
           </h2>
+          {/*  condition for sidebar */}
           <button
             onClick={() => setIsSidebarOpen(false)}
             className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
@@ -88,7 +93,8 @@ export default function AboutDevsPage() {
               3372 Canton Rd #104, Marietta GA 300066
             </p>
           </div>
-
+ 
+               {/* Store deals tab (all located in the yellow box). Was spaced for clarity */}
           <div className="bg-yellow-300 border border-amber-300 p-3 shadow-sm space-y-2 w-full box-border max-h-28 overflow-y-auto">
             <p className="text-black text-[11px] font-bold text-center">
               Online Deals
@@ -116,6 +122,7 @@ export default function AboutDevsPage() {
           <CatalogLinks />
 
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
+            {/* Butoton function for reocurringOrder (now named Saved order, may need to be changed after future development) */}
             <button
               onClick={() => {
                 router.push('/reoccurringOrder');
@@ -133,6 +140,7 @@ export default function AboutDevsPage() {
               About the Dev Team
             </button>
 
+              {/* button handle for logout (on the sidebar) */}
             <button
               onClick={handleLogout}
               className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
@@ -159,14 +167,15 @@ export default function AboutDevsPage() {
             className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap focus:outline-none cursor-pointer"
             aria-label="Back to Main Menu"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {/* Dr. No's logo on top of screen */}
             <img
               src={withBase('/DRNOSlogo.png')}
               alt="Dr. No's Comics and Games SuperStore Logo"
               className="h-12 inline-block mr-2"
             />
           </button>
-
+ 
+                {/* Router for cart (takes you to checkout) */}
           <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -190,6 +199,7 @@ export default function AboutDevsPage() {
           </button>
         </div>
 
+            {/* search handler. Defines the pre-text, as well as search functions */}
         <form onSubmit={handleSearchSubmit} className="mt-2.5 w-full max-w-lg mx-auto flex flex-col items-center gap-2">
           <input
             type="text"
@@ -211,7 +221,6 @@ export default function AboutDevsPage() {
         </div>
       </div>
 
-      {/* Top clearance for fixed header + subheader */}
       <div className="pt-40" />
 
       {/* Main Content */}
@@ -220,6 +229,7 @@ export default function AboutDevsPage() {
           About The Team
         </h2>
 
+            {/* Team context. Broken into subsections for clarity and easy edit */}
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
           <p className="text-[#1b2a4a] text-sm font-semibold">
             Hi there! We&apos;re the team behind Dr. No&apos;s ordering web application. We are a group of students from Kennesaw State University. We created this app as a semester project in our Application Domain class. Here&apos;s a little about ourselves and our roles towards the overall development of this project.
@@ -250,6 +260,7 @@ export default function AboutDevsPage() {
           </p>
         </div>
 
+{/* bottom button to return home */}
         <button
           onClick={() => router.push('/mainMenu')}
           className="mx-auto block text-white text-xs font-semibold bg-[#1b2a4a] hover:bg-[#1b2a4a]/80 py-1.5 px-3 rounded-lg transition"
