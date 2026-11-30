@@ -28,11 +28,11 @@ for each one. Nothing reaches a real mailbox.
 | `STORE_EMAIL` | Where orders are emailed (the shop's inbox). Required when `SMTP_HOST` is set |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | A real mail server. Leave `SMTP_HOST` empty in development |
 | `MAIL_FROM` | Sender shown on the emails, e.g. `"Dr No Comics <orders@drnos.com>"` |
-| `CATALOG_FILE` | (optional) Path to the catalog CSV. Default: the newest `.csv` in the website's `public/` folder, else in `data/` |
+| `CATALOG_FILE` | (optional) Path to the catalog CSV. Default: the newest `.csv` in the website's `public/Catalogs/` folder, else in `data/` |
 
 ## The catalog
 
-The catalog is the CSV the website shows (the newest `.csv` in the project's `public/` folder). No header row; column 0 = SKU,
+The catalog is the CSV the website shows (the newest `.csv` in the project's `public/Catalogs/` folder). No header row; column 0 = SKU,
 1 = title, 9 = price, `PI` or blank = price inquiry (the full column list is in `app/data/catalog.ts`).
 The server re-reads the file whenever it changes. Rows without a SKU or title are ignored; if a SKU appears twice, the last row wins.
 

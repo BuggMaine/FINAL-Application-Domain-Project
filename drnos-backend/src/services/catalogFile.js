@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { parse } = require('csv-parse/sync');
 
-const PUBLIC_DIR = path.resolve(__dirname, '../../../public'); // the catalogs the website shows
+const PUBLIC_DIR = path.resolve(__dirname, '../../../public/Catalogs'); // the catalogs the website shows
 const DATA_DIR = path.resolve(__dirname, '../../data');
 
 let cache = { file: null, mtimeMs: 0, items: new Map() };

@@ -1,6 +1,6 @@
 <?php
 // Settings for the Dr. No's order app (the PHP part). Edit this file on the server.
-// Keep it in the same folder as orders.php and the catalog .csv files.
+// Keep it in the same folder as orders.php (the catalog .csv files go in the Catalogs folder next to it).
 
 date_default_timezone_set('America/New_York');
 
@@ -13,8 +13,8 @@ return array(
     'MAIL_FROM'    => getenv('DN_MAIL_FROM') ?: 'Dr No Comics <orders@drnos.com>',
     'SHOP_NAME'    => 'Dr No Comics',
 
-    // Folder that holds the catalog .csv files (the same folder as this file by default).
-    'CATALOG_DIR'  => getenv('DN_CATALOG_DIR') ?: __DIR__,
+    // Folder that holds the catalog .csv files: the "Catalogs" folder inside this one.
+    'CATALOG_DIR'  => getenv('DN_CATALOG_DIR') ?: __DIR__ . '/Catalogs',
 
     // Some hosts require the sender address to be passed to the mail program. Leave '' unless
     // the host's mail documentation asks for it, e.g. 'orders@drnos.com'.

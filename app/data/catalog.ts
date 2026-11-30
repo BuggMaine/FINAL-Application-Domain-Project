@@ -1,12 +1,12 @@
 // Loads the catalog. The website is plain files (no server of its own), so the browser downloads
-// the catalog .csv from the app's folder (e.g. /OrderApp/KSU_Nov26.csv) and reads it here.
+// the catalog .csv from the Catalogs folder (e.g. /OrderApp/Catalogs/NOV26.csv) and reads it here.
 //
-// Every catalog is its own CSV in the app's folder. Which one is shown:
+// Every catalog is its own CSV in the Catalogs folder. Which one is shown:
 //   1. ?catalog=KSU_Nov26 in the address (remembered for the rest of the visit in this tab)
 //   2. otherwise the newest one, as listed by catalogs.php
 //   3. otherwise NEXT_PUBLIC_DEFAULT_CATALOG (used when catalogs.php is not available, e.g. in development)
 import Papa from 'papaparse';
-import { BASE_PATH, PHP_URL } from '@/app/lib/paths';
+import { BASE_PATH, CATALOG_FOLDER, PHP_URL } from '@/app/lib/paths';
 
 export interface Product {
   id: string;
@@ -189,7 +189,7 @@ function loadOnce(name: string): Promise<Product[]> {
 
 async function loadCatalog(name: string): Promise<Product[]> {
   try {
-    const res = await fetch(`${BASE_PATH}/${name}.csv`, { cache: 'no-cache' }); // re-checks with the server, so a replaced file shows up
+    const res = await fetch(`${BASE_PATH}/${CATALOG_FOLDER}/${name}.csv`, { cache: 'no-cache' }); // re-checks with the server, so a replaced file shows up
     if (!res.ok) {
       console.error(`Catalog ${name}.csv could not be loaded (HTTP ${res.status})`);
       return [];
