@@ -6,9 +6,8 @@ import { useRouter } from 'next/navigation'; // Next.js router for navigation
 import { getCatalogFromCSV, getFeaturedFromCSV } from '@/app/data/catalog'; // Function to fetch catalog from CSV
 import { withBase } from '@/app/lib/paths';
 
-
-export default function Home() { 
-  const [email, setEmail] = useState(''); 
+export default function Home() {
+  const [email, setEmail] = useState('');
   const router = useRouter();
 
   useEffect(() => {
@@ -18,8 +17,7 @@ export default function Home() {
     }
   }, [router]);
 
-
-const handleSubmit = async (e: React.FormEvent) => { // Handle the form submission when the user enters their email
+  const handleSubmit = async (e: React.FormEvent) => { // Handle the form submission when the user enters their email
     e.preventDefault();
     if (!email) return;
 
@@ -37,47 +35,60 @@ const handleSubmit = async (e: React.FormEvent) => { // Handle the form submissi
     }
   };
 
-  //Main page assets including background, colors, buttons, headers, subtext, and others
+  // Main page assets including background, colors, buttons, headers, subtext, and others
   return (
     <div className="bg-blue-400 min-h-screen flex flex-col">
-     <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white py-4 px-3 shadow-md">
-       <div className="flex items-center justify-between relative h-12">
-        <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-          <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
-        </h1>
+      <header className="sticky top-0 z-10 bg-[#1b2a4a] text-white py-4 md:py-5 px-3 md:px-6 shadow-md">
+        <div className="max-w-md md:max-w-3xl lg:max-w-6xl mx-auto flex items-center justify-center relative h-12 md:h-14">
+          <h1 className="font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={withBase('/DRNOSlogo.png')}
+              alt="Dr. No's Comics and Games SuperStore Logo"
+              className="h-12 md:h-14 inline-block"
+            />
+          </h1>
         </div>
       </header>
 
-      <main className="p-5 max-w-md mx-auto text-center space-y-4 mt-2">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight text-center">
-            Welcome to Dr. No's Comics and Games SuperStore
+      <main className="flex-1 flex items-start md:items-center justify-center p-5 md:p-8">
+        <form
+          onSubmit={handleSubmit}
+          className="w-full max-w-md md:max-w-lg text-center space-y-4 md:space-y-5 mt-2 md:mt-0 bg-white rounded-2xl p-6 md:p-8 shadow-md md:shadow-lg border border-slate-200"
+        >
+          <h2 className="text-2xl md:text-3xl font-bold text-[#1b2a4a] tracking-tight text-center">
+            Welcome to Dr. No&apos;s Comics and Games SuperStore
           </h2>
 
-          <p className="text-[#1b2a4a] text-sm font-medium leading-normal text-center">
+          <p className="text-[#1b2a4a] text-sm md:text-base font-medium leading-relaxed text-center">
             Just enter your email to begin your order. No sign up required!
           </p>
 
-          <div className="space-y-1 pt-1">
-            <label className="block text-xs font-semibold text-[#1b2a4a]">Email</label>
+          <div className="space-y-1.5 pt-1 text-left">
+            <label htmlFor="login-email" className="block text-xs md:text-sm font-semibold text-[#1b2a4a]">
+              Email
+            </label>
             <input
+              id="login-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 text-[#1b2a4a]"
+              className="block w-full border border-[#1b2a4a] bg-white rounded-md p-2 md:p-2.5 text-[#1b2a4a] md:text-base focus:outline-none focus:ring-2 focus:ring-amber-400"
               placeholder="name@email.com"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full bg-red-600 text-white font-bold py-2 px-4 rounded-md hover:bg-red-500 transition-colors duration-300 cursor-pointer"
+            className="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-md hover:bg-red-500 transition-colors duration-300 cursor-pointer md:text-base shadow-sm"
           >
             Begin Order
           </button>
-          <p className="text-center text-xs text-slate-500">
-            By clicking this button, you agree that Dr. No's Comics and Games SuperStore may use your email to send and receive notifications regarding your order.
+
+          <p className="text-center text-xs text-slate-600 leading-relaxed">
+            By clicking this button, you agree that Dr. No&apos;s Comics and Games SuperStore may use your email to send and receive notifications regarding your order.
           </p>
         </form>
       </main>

@@ -138,26 +138,26 @@ export default function MenuPage() {
               Online Deals
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - Timely orders qualify for discount (see below)
+- Timely orders qualify for discount (see below)
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - There must be 15 items ordered in a month to qualify for a discount
+- There must be 15 items ordered in a month to qualify for a discount
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
+- Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - 10% discount: order must be paid in full by the 22nd of that order month.
+- 10% discount: order must be paid in full by the 22nd of that order month.
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - 5% discount: order must be paid in full by the 15th of the following month.
+- 5% discount: order must be paid in full by the 15th of the following month.
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - No discount is offered on items ordered from the archived catalogs.
+- No discount is offered on items ordered from the archived catalogs.
             </p>
           </div>
- 
-           {/* Link for updated catalogs */} 
+
+           {/* Link for updated catalogs */}
           <CatalogLinks />
 
 
@@ -197,60 +197,62 @@ export default function MenuPage() {
       </aside>
 
       {/* Fixed Header */}
-      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
-        <div className="flex items-center justify-between relative">
-          <button
-            onClick={() => setIsSidebarOpen(true)}
-            className="text-white text-xl p-1 focus:outline-none"
-            aria-label="Open Sidebar"
-          >
-            ☰
-          </button>
-
-          <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-            {/* Dr No's logo */}
-            <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
-          </h1>
-
-              {/* Cart logic and router (cart icon) */}
-          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 md:px-6 shadow-md">
+        <div className="max-w-md md:max-w-3xl lg:max-w-6xl mx-auto">
+          <div className="flex items-center justify-between relative">
+            <button
+              onClick={() => setIsSidebarOpen(true)}
+              className="text-white text-xl p-1 focus:outline-none cursor-pointer"
+              aria-label="Open Sidebar"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-              />
-            </svg>
-            {itemCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
-                {itemCount}
-              </span>
-            )}
-          </button>
-        </div>
+              ☰
+            </button>
 
-            {/* On submit search handle for search bar */}
-        <form onSubmit={handleSearchSubmit} className="mt-2.5 w-full max-w-lg mx-auto flex flex-col items-center gap-2">
-          <input
-            type="text"
-            className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
-            placeholder="Search comics and games..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </form>
+            <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
+              {/* Dr No's logo */}
+              <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+            </h1>
+
+                {/* Cart logic and router (cart icon) */}
+            <button onClick={() => router.push('/cart')} className="relative p-1 cursor-pointer" aria-label="Cart">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+                />
+              </svg>
+              {itemCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
+                  {itemCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+              {/* On submit search handle for search bar */}
+          <form onSubmit={handleSearchSubmit} className="mt-2.5 w-full max-w-lg md:max-w-2xl mx-auto flex flex-col items-center gap-2">
+            <input
+              type="text"
+              className="w-full pl-3 pr-8 py-1.5 md:py-2 text-xs md:text-sm bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
+              placeholder="Search comics and games..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </form>
+        </div>
       </header>
 
       {/* Fixed White Subheader Bar */}
-      <div className="fixed top-[98px] left-0 right-0 z-20 px-3">
-        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+      <div className="fixed top-[100px] left-0 right-0 z-20 px-3 md:px-6">
+        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md md:max-w-3xl lg:max-w-6xl mx-auto rounded-b-xl">
           <span>Items: {itemCount}</span>
           <span>Qty: {totalQty}</span>
           {piQty > 0 && <span>PI: {piQty}</span>}
@@ -262,22 +264,26 @@ export default function MenuPage() {
       <div className="pt-40" />
 
       {/* Main Content */}
-      <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
-        <CatalogPicker />
+      <main className="p-5 md:p-6 max-w-md md:max-w-3xl lg:max-w-6xl mx-auto text-left space-y-4 mt-2 pb-12">
+        <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
+          <div className="flex-1">
+            <CatalogPicker />
+          </div>
 
-        {/* Lists every item of the chosen catalog (the Search page with no search words) */}
-        <button
-          type="button"
-          onClick={() => router.push('/search')}
-          className="w-full bg-[#1b2a4a] hover:bg-[#283e6d] text-white text-sm font-bold py-2.5 rounded-2xl shadow-sm transition active:scale-95"
-        >
-          Browse the whole catalog
-        </button>
+          {/* Lists every item of the chosen catalog (the Search page with no search words) */}
+          <button
+            type="button"
+            onClick={() => router.push('/search')}
+            className="w-full md:w-auto shrink-0 bg-[#1b2a4a] hover:bg-[#283e6d] text-white text-sm font-bold py-2.5 px-5 rounded-2xl shadow-sm transition active:scale-95 cursor-pointer"
+          >
+            Browse the whole catalog
+          </button>
+        </div>
 
             {/* Featured items text */}
         <div className="text-center">
           <div className="inline-flex items-center gap-3">
-            <h2 className="text-2xl font-bold text-[#1b2a4a] tracking-tight">
+            <h2 className="text-2xl md:text-3xl font-bold text-[#1b2a4a] tracking-tight">
               Featured Items
             </h2>
 
@@ -285,7 +291,7 @@ export default function MenuPage() {
             <button
               type="button"
               onClick={handleRandomize}
-              className="bg-[#1b2a4a] hover:bg-[#283e6d] text-white text-xs font-semibold py-1.5 px-3 rounded-xl transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
+              className="bg-[#1b2a4a] hover:bg-[#283e6d] text-white text-xs font-semibold py-1.5 px-3 rounded-xl transition-all shadow-sm active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <span>🔄</span> Shuffle
             </button>
@@ -293,7 +299,7 @@ export default function MenuPage() {
         </div>
 
 {/* Design for PI and featured items outlines and info */}
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {featuredItems.map((item) => {
             const itemIsPi = isPI(item.price, item.pi);
             const itemIsFeatured = Boolean(item.featured);
@@ -314,9 +320,9 @@ export default function MenuPage() {
                     `/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`
                   )
                 }
-                className={`rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 box-border ${cardStyle}`}
+                className={`h-full rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 box-border ${cardStyle}`}
               >
-                <div className="space-y-1 text-left">
+                <div className="min-w-0 flex-1 space-y-1 text-left">
                   {(itemIsFeatured || itemIsPi) && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {itemIsFeatured && (
@@ -331,10 +337,12 @@ export default function MenuPage() {
                       )}
                     </div>
                   )}
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
+                  <p className="text-[#1b2a4a] text-sm font-semibold break-words">
                     {formatPiTitle(item.title, itemIsPi)}
                   </p>
-                  <p className="text-slate-500 text-xs font-normal">by {item.author}</p>
+                  <p className="text-slate-500 text-xs font-normal truncate">
+                    by {item.author}
+                  </p>
                   <p
                     className={
                       itemIsPi

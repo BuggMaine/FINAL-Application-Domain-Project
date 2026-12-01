@@ -1,5 +1,4 @@
-//Search page. Contains filters, holds items for CSVs, contains search field, and allows users to select and open product detailds.
-
+// Search page. Contains filters, holds items for CSVs, contains search field, and allows users to select and open product details.
 
 'use client';
 
@@ -7,7 +6,7 @@ import CatalogLinks from '@/app/components/CatalogLinks';
 import AddToOrder from '@/app/components/AddToOrder';
 import CatalogPicker from '@/app/components/CatalogPicker';
 import ScrollToTop from '../components/ScrollToTop';
-import { Suspense, useEffect, useMemo,useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 
 import Link from 'next/link';
@@ -226,7 +225,7 @@ function SearchContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-blue-400 text-white flex items-center justify-center text-xs">
+      <div className="min-h-screen bg-blue-400 text-white flex items-center justify-center text-xs md:text-sm">
         Loading catalog search...
       </div>
     );
@@ -251,8 +250,9 @@ function SearchContent() {
             Store Information
           </h2>
           <button
+            type="button"
             onClick={() => setIsSidebarOpen(false)}
-            className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
+            className="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-sm font-bold bg-slate-100 hover:bg-slate-200 w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Close Sidebar"
           >
             ✕
@@ -300,22 +300,22 @@ function SearchContent() {
               Online Deals
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - Timely orders qualify for discount (see below)
+- Timely orders qualify for discount (see below)
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - There must be 15 items ordered in a month to qualify for a discount
+- There must be 15 items ordered in a month to qualify for a discount
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
+- Order must be paid in full to activate the order. Items will not be pulled unless paid beforehand!
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - 10% discount: order must be paid in full by the 22nd of that order month.
+- 10% discount: order must be paid in full by the 22nd of that order month.
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - 5% discount: order must be paid in full by the 15th of the following month.
+- 5% discount: order must be paid in full by the 15th of the following month.
             </p>
             <p className="text-black text-[12px] font-medium text-left">
-              - No discount is offered on items ordered from the archived catalogs.
+- No discount is offered on items ordered from the archived catalogs.
             </p>
           </div>
 
@@ -323,29 +323,32 @@ function SearchContent() {
 
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1 w-full box-border">
             <button
+              type="button"
               onClick={() => {
                 router.push('/reoccurringOrder');
                 setIsSidebarOpen(false);
               }}
-              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm cursor-pointer"
             >
               Recurring Orders
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 router.push('/aboutTheDevs');
                 setIsSidebarOpen(false);
                 console.log('Dev Team clicked');
               }}
-              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm"
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors shadow-sm cursor-pointer"
             >
               About the Dev Team
             </button>
 
             <button
+              type="button"
               onClick={handleLogout}
-              className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors"
+              className="border-2 border-red-500 text-red-600 hover:bg-red-50 font-semibold py-2 px-4 rounded-xl text-xs text-center w-full block transition-colors cursor-pointer"
             >
               Sign Out
             </button>
@@ -354,60 +357,63 @@ function SearchContent() {
       </aside>
 
       {/* Fixed Header */}
-      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 shadow-md">
-        <div className="flex items-center justify-between relative">
-          <button
-            onClick={() => setIsSidebarOpen(true)}
-            className="text-white text-xl p-1 focus:outline-none"
-            aria-label="Open Sidebar"
-          >
-            ☰
-          </button>
-
-          <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
-            <a href={withBase('/mainMenu')}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
-            </a>
-          </h1>
-
-          <button onClick={() => router.push('/cart')} className="relative p-1" aria-label="Cart">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-[#1b2a4a] text-white p-3 md:px-6 shadow-md">
+        <div className="max-w-md md:max-w-3xl lg:max-w-6xl mx-auto">
+          <div className="flex items-center justify-between relative">
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen(true)}
+              className="text-white text-xl p-1 focus:outline-none cursor-pointer"
+              aria-label="Open Sidebar"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-              />
-            </svg>
-            {itemCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
-                {itemCount}
-              </span>
-            )}
-          </button>
-        </div>
+              ☰
+            </button>
 
-        <form onSubmit={handleSearchSubmit} className="mt-2.5 relative w-full max-w-lg mx-auto">
-          <input
-            type="text"
-            className="w-full pl-3 pr-8 py-1.5 text-xs bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
-            placeholder="Search comics, collectibles, items..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </form>
+            <h1 className="absolute left-1/2 -translate-x-1/2 font-bold text-2xl text-red-500 [-webkit-text-stroke:0.45px_yellow] whitespace-nowrap">
+              <a href={withBase('/mainMenu')}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={withBase('/DRNOSlogo.png')} alt="Dr. No's Comics and Games SuperStore Logo" className="h-12 inline-block mr-2" />
+              </a>
+            </h1>
+
+            <button type="button" onClick={() => router.push('/cart')} className="relative p-1 cursor-pointer" aria-label="Cart">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+                />
+              </svg>
+              {itemCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
+                  {itemCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <form onSubmit={handleSearchSubmit} className="mt-2.5 relative w-full max-w-lg md:max-w-2xl mx-auto">
+            <input
+              type="text"
+              className="w-full pl-3 pr-8 py-1.5 md:py-2 text-xs md:text-sm bg-white text-slate-800 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-gray-400 box-border"
+              placeholder="Search comics, collectibles, items..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </form>
+        </div>
       </header>
 
       {/* Fixed White Subheader Bar */}
-      <div className="fixed top-[98px] left-0 right-0 z-20 px-3">
-        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md mx-auto rounded-b-xl">
+      <div className="fixed top-[100px] left-0 right-0 z-20 px-3 md:px-6">
+        <div className="bg-white border-b border-slate-200 px-5 py-2 shadow-sm text-slate-800 flex items-center justify-between text-xs font-semibold max-w-md md:max-w-3xl lg:max-w-6xl mx-auto rounded-b-xl">
           <span>Items: {itemCount}</span>
           <span>Qty: {totalQty}</span>
           {piQty > 0 && <span>PI: {piQty}</span>}
@@ -419,12 +425,13 @@ function SearchContent() {
       <div className="pt-40" />
 
       {/* Main Content */}
-      <main className="p-5 max-w-md mx-auto text-left space-y-4 mt-2 pb-12">
+      <main className="p-5 md:p-6 max-w-md md:max-w-3xl lg:max-w-6xl mx-auto text-left space-y-4 mt-2 pb-12">
         <CatalogPicker />
         <div className="flex items-center justify-between">
           <button
+            type="button"
             onClick={() => router.back()}
-            className="bg-[#1b2a4a] text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm hover:bg-[#1b2a4a]/80 transition"
+            className="bg-[#1b2a4a] text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm hover:bg-[#1b2a4a]/80 transition cursor-pointer"
           >
             ← Back
           </button>
@@ -432,8 +439,10 @@ function SearchContent() {
 
         {browsingAll ? (
           <>
-            <h1 className="text-xl font-bold text-[#1b2a4a]">{seriesFilter ? `Series: ${seriesFilter}` : 'Browse the whole catalog'}</h1>
-            <p className="text-xs text-slate-800">
+            <h1 className="text-xl md:text-2xl font-bold text-[#1b2a4a]">
+              {seriesFilter ? `Series: ${seriesFilter}` : 'Browse the whole catalog'}
+            </h1>
+            <p className="text-xs md:text-sm text-slate-800">
               {activeFilterCount > 0
                 ? `${filteredProducts.length} of ${catalog.length} items${catalogName ? ` in ${catalogName}` : ''}`
                 : `${catalog.length} items${catalogName ? ` in ${catalogName}` : ''}`}
@@ -441,10 +450,14 @@ function SearchContent() {
           </>
         ) : (
           <>
-            <h1 className="text-xl font-bold text-[#1b2a4a]">Search Results for &ldquo;{query}&rdquo;</h1>
-            <p className="text-xs text-slate-800">
+            <h1 className="text-xl md:text-2xl font-bold text-[#1b2a4a]">
+              Search Results for &ldquo;{query}&rdquo;
+            </h1>
+            <p className="text-xs md:text-sm text-slate-800">
               Found {filteredProducts.length} items{' '}
-              <Link href="/search" className="text-blue-700 underline font-semibold">Browse the whole catalog</Link>
+              <Link href="/search" className="text-blue-700 underline font-semibold">
+                Browse the whole catalog
+              </Link>
             </p>
           </>
         )}
@@ -455,7 +468,7 @@ function SearchContent() {
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
             aria-controls="search-filters"
-            className="bg-white text-[#1b2a4a] text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
+            className="bg-white text-[#1b2a4a] text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition cursor-pointer"
           >
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''} {filtersOpen ? '▴' : '▾'}
           </button>
@@ -464,7 +477,7 @@ function SearchContent() {
             id="search-sort"
             value={sort}
             onChange={(e) => setFilters({ sort: e.target.value === 'relevance' ? null : e.target.value })}
-            className="flex-1 min-w-0 bg-white text-[#1b2a4a] text-xs font-semibold px-2 py-1.5 rounded-xl shadow-sm border border-slate-200"
+            className="flex-1 md:flex-none md:w-56 min-w-0 bg-white text-[#1b2a4a] text-xs font-semibold px-2 py-1.5 rounded-xl shadow-sm border border-slate-200"
           >
             {SORTS.map((s) => (
               <option key={s.key} value={s.key}>{s.label}</option>
@@ -473,35 +486,37 @@ function SearchContent() {
         </div>
 
         {filtersOpen && (
-          <div id="search-filters" className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-3 text-xs text-[#1b2a4a]">
-            <div className="space-y-1">
-              <label htmlFor="filter-category" className="font-semibold block">Category</label>
-              <select
-                id="filter-category"
-                value={cat}
-                onChange={(e) => setFilters({ cat: e.target.value || null })}
-                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
-              >
-                <option value="">All categories</option>
-                {categories.map(([name, count]) => (
-                  <option key={name} value={name}>{name} ({count})</option>
-                ))}
-              </select>
-            </div>
+          <div id="search-filters" className="bg-white border border-slate-200 rounded-2xl p-3 md:p-4 shadow-sm space-y-3 text-xs text-[#1b2a4a]">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="filter-category" className="font-semibold block">Category</label>
+                <select
+                  id="filter-category"
+                  value={cat}
+                  onChange={(e) => setFilters({ cat: e.target.value || null })}
+                  className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
+                >
+                  <option value="">All categories</option>
+                  {categories.map(([name, count]) => (
+                    <option key={name} value={name}>{name} ({count})</option>
+                  ))}
+                </select>
+              </div>
 
-            <div className="space-y-1">
-              <label htmlFor="filter-publisher" className="font-semibold block">Publisher</label>
-              <select
-                id="filter-publisher"
-                value={pub}
-                onChange={(e) => setFilters({ pub: e.target.value || null })}
-                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
-              >
-                <option value="">All publishers</option>
-                {publishers.map(([name, count]) => (
-                  <option key={name} value={name}>{name} ({count})</option>
-                ))}
-              </select>
+              <div className="space-y-1">
+                <label htmlFor="filter-publisher" className="font-semibold block">Publisher</label>
+                <select
+                  id="filter-publisher"
+                  value={pub}
+                  onChange={(e) => setFilters({ pub: e.target.value || null })}
+                  className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
+                >
+                  <option value="">All publishers</option>
+                  {publishers.map(([name, count]) => (
+                    <option key={name} value={name}>{name} ({count})</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="space-y-1">
@@ -513,7 +528,7 @@ function SearchContent() {
                     type="button"
                     aria-pressed={priceBand === band.key}
                     onClick={() => setFilters({ price: priceBand === band.key ? null : band.key })}
-                    className={`px-3 py-1.5 rounded-full border font-medium transition ${
+                    className={`px-3 py-1.5 rounded-full border font-medium transition cursor-pointer ${
                       priceBand === band.key
                         ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
                         : 'bg-white text-[#1b2a4a] border-slate-300 hover:bg-slate-100'
@@ -525,38 +540,40 @@ function SearchContent() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="filter-author" className="font-semibold block">Author</label>
-              <input
-                id="filter-author"
-                type="text"
-                list="author-names"
-                autoComplete="off"
-                value={authorInput}
-                onChange={(e) => typeFilter('author', e.target.value)}
-                placeholder="Type a name, e.g. Mark Waid"
-                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
-              />
-              <datalist id="author-names">
-                {authorNames.slice(0, 500).map((name) => <option key={name} value={name} />)}
-              </datalist>
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="filter-author" className="font-semibold block">Author</label>
+                <input
+                  id="filter-author"
+                  type="text"
+                  list="author-names"
+                  autoComplete="off"
+                  value={authorInput}
+                  onChange={(e) => typeFilter('author', e.target.value)}
+                  placeholder="Type a name, e.g. Mark Waid"
+                  className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
+                />
+                <datalist id="author-names">
+                  {authorNames.slice(0, 500).map((name) => <option key={name} value={name} />)}
+                </datalist>
+              </div>
 
-            <div className="space-y-1">
-              <label htmlFor="filter-illustrator" className="font-semibold block">Illustrator</label>
-              <input
-                id="filter-illustrator"
-                type="text"
-                list="illustrator-names"
-                autoComplete="off"
-                value={illusInput}
-                onChange={(e) => typeFilter('illus', e.target.value)}
-                placeholder="Type a name, e.g. Chris Samnee"
-                className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
-              />
-              <datalist id="illustrator-names">
-                {illustratorNames.slice(0, 500).map((name) => <option key={name} value={name} />)}
-              </datalist>
+              <div className="space-y-1">
+                <label htmlFor="filter-illustrator" className="font-semibold block">Illustrator</label>
+                <input
+                  id="filter-illustrator"
+                  type="text"
+                  list="illustrator-names"
+                  autoComplete="off"
+                  value={illusInput}
+                  onChange={(e) => typeFilter('illus', e.target.value)}
+                  placeholder="Type a name, e.g. Chris Samnee"
+                  className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-300"
+                />
+                <datalist id="illustrator-names">
+                  {illustratorNames.slice(0, 500).map((name) => <option key={name} value={name} />)}
+                </datalist>
+              </div>
             </div>
 
             <div className="space-y-1">
@@ -574,7 +591,7 @@ function SearchContent() {
                     type="button"
                     aria-pressed={piMode === option.key}
                     onClick={() => setFilters({ pi: option.key || null, hidepi: null })}
-                    className={`px-3 py-1.5 rounded-full border font-medium transition ${
+                    className={`px-3 py-1.5 rounded-full border font-medium transition cursor-pointer ${
                       piMode === option.key
                         ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
                         : 'bg-white text-[#1b2a4a] border-slate-300 hover:bg-slate-100'
@@ -587,7 +604,7 @@ function SearchContent() {
             </div>
 
             {activeFilterCount > 0 && (
-              <button type="button" onClick={clearFilters} className="text-blue-600 underline font-medium">
+              <button type="button" onClick={clearFilters} className="text-blue-600 underline font-medium cursor-pointer">
                 Clear all filters
               </button>
             )}
@@ -616,7 +633,7 @@ function SearchContent() {
                   type="button"
                   onClick={() => setFilters(chip.clear)}
                   aria-label={`Remove filter ${chip.label}`}
-                  className="bg-amber-300 text-black text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-sm"
+                  className="bg-amber-300 text-black text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-sm cursor-pointer"
                 >
                   {chip.label} ✕
                 </button>
@@ -641,10 +658,12 @@ function SearchContent() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
           {filteredProducts.slice(0, visibleCount).map((item, index) => {
             const itemIsPi = isPriceInquiry(item);
             const itemIsFeatured = Boolean(item.featured);
+            const itemAuthor = clean(item.author);
+            const itemPublisher = publisherOf(item);
             const cardStyle =
               itemIsFeatured && itemIsPi
                 ? 'bg-amber-50/80 border-2 border-orange-500 ring-2 ring-amber-300 hover:border-orange-600'
@@ -662,9 +681,9 @@ function SearchContent() {
                     `/product?id=${encodeURIComponent(item.id)}${item.catalog ? `&catalog=${encodeURIComponent(item.catalog)}` : ''}`
                   )
                 }
-                className={`rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 box-border ${cardStyle}`}
+                className={`h-full rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 box-border ${cardStyle}`}
               >
-                <div className="space-y-1 text-left">
+                <div className="min-w-0 flex-1 space-y-1 text-left">
                   {(itemIsFeatured || itemIsPi) && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {itemIsFeatured && (
@@ -679,18 +698,22 @@ function SearchContent() {
                       )}
                     </div>
                   )}
-                  <p className="text-[#1b2a4a] text-sm font-semibold">
+                  <p className="text-[#1b2a4a] text-sm font-semibold leading-snug break-words">
                     {formatPiTitle(item.title, itemIsPi)}
                   </p>
-                  <p className="text-slate-500 text-xs font-normal">by {clean(item.author) || 'Unknown'}</p>
-                  {publisherOf(item) && (
-                    <p className="text-slate-400 text-[11px] font-normal">{publisherOf(item)}</p>
+                  <p className="text-slate-500 text-xs font-normal truncate">
+                    by {itemAuthor || 'Unknown'}
+                  </p>
+                  {itemPublisher && (
+                    <p className="text-slate-400 text-[11px] font-normal truncate">
+                      {itemPublisher}
+                    </p>
                   )}
                   <p
                     className={
                       itemIsPi
-                        ? 'text-orange-600 font-bold text-base'
-                        : 'text-emerald-600 font-bold text-base'
+                        ? 'text-orange-600 text-sm font-bold'
+                        : 'text-emerald-600 text-sm font-bold'
                     }
                   >
                     {itemIsPi ? 'Price to be confirmed' : `$${Number(item.price).toFixed(2)}`}
@@ -704,39 +727,16 @@ function SearchContent() {
         </div>
 
         {filteredProducts.length > visibleCount && (
-          <div className="flex gap-2">
+          <div className="pt-2 flex flex-col items-center gap-2">
+            <p className="text-xs text-[#1b2a4a] font-medium">
+              Showing {Math.min(visibleCount, filteredProducts.length)} of {filteredProducts.length} items
+            </p>
             <button
               type="button"
-              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-              className="flex-1 bg-white text-[#1b2a4a] text-xs font-bold py-2.5 rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 transition"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+              className="bg-[#1b2a4a] hover:bg-[#283e6d] text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition cursor-pointer"
             >
-              Show {Math.min(PAGE_SIZE, filteredProducts.length - visibleCount)} more ({filteredProducts.length - visibleCount} left)
-            </button>
-            {filteredProducts.length - visibleCount > PAGE_SIZE && (
-              <button
-                type="button"
-                onClick={() => setVisibleCount(filteredProducts.length)}
-                className="bg-[#1b2a4a] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm hover:bg-[#1b2a4a]/80 transition"
-              >
-                Show all
-              </button>
-            )}
-          </div>
-        )}
-
-        {filteredProducts.length === 0 && (
-          <div className="text-center py-16 bg-white rounded-2xl p-6 shadow-sm">
-            <p className="text-slate-600 text-xs mb-2">{browsingAll ? 'No items match these filters.' : 'No items found matching your search.'}</p>
-            {activeFilterCount > 0 && (
-              <button type="button" onClick={clearFilters} className="text-xs text-blue-600 underline font-medium block mx-auto mb-2">
-                Clear filters
-              </button>
-            )}
-            <button
-              onClick={() => router.push('/mainMenu')}
-              className="text-xs text-blue-600 underline font-medium"
-            >
-              Return to Main Menu
+              Show {Math.min(PAGE_SIZE, filteredProducts.length - visibleCount)} more
             </button>
           </div>
         )}
@@ -749,7 +749,13 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-white text-xs">Loading search...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-blue-400 text-white flex items-center justify-center text-xs md:text-sm">
+          Loading catalog search...
+        </div>
+      }
+    >
       <SearchContent />
     </Suspense>
   );
