@@ -350,7 +350,7 @@ export default function MenuPage() {
                         : 'text-emerald-600 font-bold text-base'
                     }
                   >
-                    {itemIsPi ? 'Price to be confirmed' : `$${item.price.toFixed(2)}`}
+                    {itemIsPi ? 'Price will be listed in Confirmation Email' : `$${item.price.toFixed(2)}`}
                   </p>
                 </div>
 

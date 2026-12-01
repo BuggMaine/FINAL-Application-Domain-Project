@@ -405,7 +405,7 @@ export default function CartPage() {
                           }
                         >
                           {itemIsPi
-                            ? 'Price to be confirmed'
+                            ? 'Price will be listed in Confirmation Email'
                             : `$${lineTotal(line.price, line.quantity, line.pi).toFixed(2)}`}
                           {!itemIsPi && line.quantity > 1 && (
                             <span className="text-slate-500 text-xs font-normal">
@@ -450,10 +450,7 @@ export default function CartPage() {
                               checked={!!line.recurring}
                               onChange={(e) => setRecurring(line.id, e.target.checked)}
                             />
-                            <span>
-                              Also set aside every new issue of{' '}
-                              <span className="font-bold">{line.keyword}</span> for me (recurring order)
-                            </span>
+                            <span>Add to my Recurring Order List (on this device)</span>
                           </label>
                         )}
                       </div>
