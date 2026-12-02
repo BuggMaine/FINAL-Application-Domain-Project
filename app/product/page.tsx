@@ -84,13 +84,13 @@ function ProductDetailContent() {
 
   const itemIsPi = isPI(product.price, product.pi);
   const itemIsFeatured = Boolean(product.featured);
-  const cardStyle =
+const cardStyle =
     itemIsFeatured && itemIsPi
-      ? 'bg-amber-50/80 border-2 border-orange-500 ring-2 ring-amber-300'
+      ? 'bg-yellow-100/80 border-2 border-orange-500 ring-2 ring-yellow-300'
       : itemIsFeatured
-        ? 'bg-amber-50/70 border-2 border-amber-400'
+        ? 'bg-yellow-100/80 border-2 border-yellow-400'
         : itemIsPi
-          ? 'bg-orange-50/40 border-2 border-orange-400'
+          ? 'bg-orange-100/80 border-2 border-orange-400'
           : 'bg-white border border-slate-200';
 
   return (
@@ -300,6 +300,8 @@ function ProductDetailContent() {
             >
               ← Back
             </button>
+
+            {/* This is the display for PI items and its logo. This will change the outline card containing PI items*/}
             {(itemIsFeatured || itemIsPi) && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {itemIsFeatured && (

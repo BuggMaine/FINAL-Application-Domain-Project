@@ -664,14 +664,14 @@ function SearchContent() {
             const itemIsFeatured = Boolean(item.featured);
             const itemAuthor = clean(item.author);
             const itemPublisher = publisherOf(item);
-            const cardStyle =
-              itemIsFeatured && itemIsPi
-                ? 'bg-amber-50/80 border-2 border-orange-500 ring-2 ring-amber-300 hover:border-orange-600'
-                : itemIsFeatured
-                  ? 'bg-amber-50/70 border-2 border-amber-400 hover:border-amber-500'
-                  : itemIsPi
-                    ? 'bg-orange-50/40 border-2 border-orange-400 hover:border-orange-500'
-                    : 'bg-white border border-slate-200 hover:border-slate-300';
+const cardStyle =
+    itemIsFeatured && itemIsPi
+      ? 'bg-yellow-100/80 border-2 border-orange-500 ring-2 ring-yellow-300'
+      : itemIsFeatured
+        ? 'bg-yellow-100/80 border-2 border-yellow-400'
+        : itemIsPi
+          ? 'bg-orange-100/80 border-2 border-orange-400'
+          : 'bg-white border border-slate-200';
 
             return (
               <div
