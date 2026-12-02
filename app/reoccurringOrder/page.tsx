@@ -65,7 +65,7 @@ function RecurringSection() {
       {!ready ? null : recurringSeries.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
           <p className="text-slate-500 text-sm">No recurring series yet.</p>
-          <p className="text-slate-400 text-xs mt-1">In your cart, tick &quot;Also set aside every new issue&quot; on an issue of a series.</p>
+          <p className="text-slate-400 text-xs mt-1">In your cart, tick &quot;Add to my Recurring Order List&quot; on an issue of a series.</p>
         </div>
       ) : (
         <>
@@ -162,7 +162,7 @@ function SentOrdersSection({ orders, onRequested }: { orders: SentOrder[]; onReq
                   <div className="min-w-0">
                     <p className="text-[#1b2a4a] text-sm font-semibold break-words">{item.title}</p>
                     <p className="text-slate-600 text-xs">
-                      Qty: {item.quantity} · {item.unit_price === null || !(item.unit_price > 0) ? 'Price to be confirmed' : `$${lineTotal(item.unit_price, item.quantity).toFixed(2)}${item.quantity > 1 ? ` ($${item.unit_price.toFixed(2)} each)` : ''}`}
+                      Qty: {item.quantity} · {item.unit_price === null || !(item.unit_price > 0) ? 'Price will be listed in Confirmation Email' : `$${lineTotal(item.unit_price, item.quantity).toFixed(2)}${item.quantity > 1 ? ` ($${item.unit_price.toFixed(2)} each)` : ''}`}
                     </p>
                   </div>
                   {item.removalRequested ? (

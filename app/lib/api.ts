@@ -96,7 +96,7 @@ export async function stopRecurringSeries(email: string, name: string, keywords:
 }
 
 export function formatPrice(price: number | null | undefined): string {
-  return price === null || price === undefined ? 'Price to be confirmed' : `$${price.toFixed(2)}`;
+  return price === null || price === undefined ? 'Price will be listed in Confirmation Email' : `$${price.toFixed(2)}`;
 }
 
 // Total of the items that have a price (in cents, to avoid 0.1 + 0.2 rounding).

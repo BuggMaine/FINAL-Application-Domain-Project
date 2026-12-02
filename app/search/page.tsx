@@ -577,7 +577,7 @@ function SearchContent() {
             </div>
 
             <div className="space-y-1">
-              <span className="font-semibold block">PI items (price to be confirmed)</span>
+              <span className="font-semibold block">PI items (price will be listed in confirmation email)</span>
               <div className="flex flex-wrap gap-2">
                 {(
                   [
@@ -716,7 +716,7 @@ function SearchContent() {
                         : 'text-emerald-600 text-sm font-bold'
                     }
                   >
-                    {itemIsPi ? 'Price to be confirmed' : `$${Number(item.price).toFixed(2)}`}
+                    {itemIsPi ? 'Price will be listed in Confirmation Email' : `$${Number(item.price).toFixed(2)}`}
                   </p>
                 </div>
 

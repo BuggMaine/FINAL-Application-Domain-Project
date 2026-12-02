@@ -361,7 +361,7 @@ function ProductDetailContent() {
                       : 'text-emerald-600 font-bold text-lg md:text-xl pt-1'
                   }
                 >
-                  {itemIsPi ? 'Price to be confirmed' : `$${Number(product.price).toFixed(2)}`}
+                  {itemIsPi ? 'Price will be listed in Confirmation Email' : `$${Number(product.price).toFixed(2)}`}
                 </p>
               </div>
 
