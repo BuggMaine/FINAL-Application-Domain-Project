@@ -81,10 +81,11 @@ function SearchContent() {
   // PI items: all (default), only the PI ones, or hide them. An older link with hidepi=1 still means "hide".
   const piParam = searchParams.get('pi');
   const piMode: PiMode = piParam === 'only' ? 'only' : piParam === 'hide' || searchParams.get('hidepi') === '1' ? 'hide' : '';
+  const featuredOnly = searchParams.get('featured') === '1'; // only the items Buck marked with an X (Featured)
   const sort = SORTS.some((s) => s.key === searchParams.get('sort')) ? (searchParams.get('sort') as string) : 'relevance';
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const activeFilterCount = [cat, pub, priceBand, authorFilter, illusFilter, seriesFilter, piMode].filter(Boolean).length;
+  const activeFilterCount = [cat, pub, priceBand, authorFilter, illusFilter, seriesFilter, piMode, featuredOnly].filter(Boolean).length;
 
   const setFilters = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -95,7 +96,7 @@ function SearchContent() {
     setVisibleCount(PAGE_SIZE);
     router.replace(`/search?${next.toString()}`, { scroll: false });
   };
-  const clearFilters = () => setFilters({ cat: null, pub: null, price: null, author: null, illus: null, series: null, pi: null, hidepi: null });
+  const clearFilters = () => setFilters({ cat: null, pub: null, price: null, author: null, illus: null, series: null, pi: null, hidepi: null, featured: null });
 
   // Author and Illustrator are typed. The address is updated a moment after typing stops, so each letter does not refilter the list.
   const [authorInput, setAuthorInput] = useState(authorFilter);
@@ -176,6 +177,7 @@ function SearchContent() {
       if (skip !== 'cat' && cat && categoryOf(item) !== cat) return false;
       if (skip !== 'pub' && pub && publisherOf(item) !== pub) return false;
       if (band && !(Number(item.price) >= band.min && Number(item.price) < band.max)) return false;
+      if (featuredOnly && !item.featured) return false;
       if (piMode === 'hide' && isPriceInquiry(item)) return false;
       if (piMode === 'only' && !isPriceInquiry(item)) return false;
       if (authorNorm && !normalize(clean(item.author)).includes(authorNorm)) return false;
@@ -209,7 +211,7 @@ function SearchContent() {
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
     );
     return { results: filtered.map((s) => s.item), categories, publishers };
-  }, [catalog, query, cat, pub, priceBand, piMode, authorFilter, illusFilter, seriesFilter, sort]);
+  }, [catalog, query, cat, pub, priceBand, piMode, featuredOnly, authorFilter, illusFilter, seriesFilter, sort]);
 
   // Suggestions for the Author and Illustrator boxes come from the whole catalog, not just the current results
   const authorNames = useMemo(() => popularNames(catalog, (i) => i.author), [catalog]);
@@ -577,6 +579,32 @@ function SearchContent() {
             </div>
 
             <div className="space-y-1">
+              <span className="font-semibold block">Featured items</span>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { on: false, label: 'All items' },
+                    { on: true, label: 'Featured only' },
+                  ] as { on: boolean; label: string }[]
+                ).map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    aria-pressed={featuredOnly === option.on}
+                    onClick={() => setFilters({ featured: option.on ? '1' : null })}
+                    className={`px-3 py-1.5 rounded-full border font-medium transition cursor-pointer ${
+                      featuredOnly === option.on
+                        ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                        : 'bg-white text-[#1b2a4a] border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1">
               <span className="font-semibold block">PI items (price will be listed in confirmation email)</span>
               <div className="flex flex-wrap gap-2">
                 {(
@@ -621,6 +649,7 @@ function SearchContent() {
                 priceBand && { label: PRICE_BANDS.find((b) => b.key === priceBand)?.label ?? priceBand, clear: { price: null } },
                 authorFilter && { label: `Author: ${authorFilter}`, clear: { author: null } },
                 illusFilter && { label: `Illustrator: ${illusFilter}`, clear: { illus: null } },
+                featuredOnly && { label: 'Featured only', clear: { featured: null } },
                 piMode === 'only' && { label: 'PI items only', clear: { pi: null, hidepi: null } },
                 piMode === 'hide' && { label: 'PI items hidden', clear: { pi: null, hidepi: null } },
               ] as (false | '' | { label: string; clear: Record<string, null> })[]
