@@ -204,9 +204,9 @@ function dn_items_table($items, $showCatalog = false)
     $rows = '';
     foreach ($items as $i) {
         $rows .= '<tr><td style="padding:4px 8px">' . dn_h($i['title']) . ($showCatalog ? ' <em>(' . dn_h($i['catalog']) . ')</em>' : '') . '</td><td style="padding:4px 8px;text-align:center">' . $i['quantity']
-            . '</td><td style="padding:4px 8px">' . dn_h(dn_price_text($i)) . '</td></tr>';
+            . '</td><td style="padding:4px 8px">' . dn_h(dn_price_text($i)) . '</td><td style="padding:4px 8px">' . dn_h($i['id']) . '</td></tr>';
     }
-    return '<table style="border-collapse:collapse" border="1"><tr><th style="padding:4px 8px">Item</th><th style="padding:4px 8px">Qty</th><th style="padding:4px 8px">Price</th></tr>' . $rows . '</table>';
+    return '<table style="border-collapse:collapse" border="1"><tr><th style="padding:4px 8px">Item</th><th style="padding:4px 8px">Qty</th><th style="padding:4px 8px">Price</th><th style="padding:4px 8px">Order number</th></tr>' . $rows . '</table>';
 }
 
 $unpriced = array();
@@ -219,8 +219,8 @@ $unpricedNote = 'Some items do not have a price yet ("Price to be confirmed"). T
 
 // Email to the shop
 $who = $name !== '' ? $name . ' <' . $email . '>' : $email;
-// The shop's item list is always in the same order: quantity, order number (SKU), title, then the details.
-// Buck's system imports the first two columns (quantity and order number); the rest identify possible problems.
+// The shop's item list is always in the same order: order number (SKU), quantity, title, then the details.
+// Buck's system imports the first two columns (order number and quantity); the rest identify possible problems.
 // The text version is tab-separated, so it can also be pasted straight into a spreadsheet.
 function dn_shop_cell($text)
 {
@@ -232,16 +232,16 @@ function dn_shop_items_table($items, $showCatalog)
     $td = 'style="padding:4px 8px"';
     $rows = '';
     foreach ($items as $i) {
-        $rows .= '<tr><td style="padding:4px 8px;text-align:center">' . $i['quantity'] . '</td><td ' . $td . '>' . dn_h($i['id']) . '</td><td ' . $td . '>' . dn_h($i['title']) . '</td><td ' . $td . '>' . dn_h(dn_price_text($i)) . '</td>'
+        $rows .= '<tr><td ' . $td . '>' . dn_h($i['id']) . '</td><td style="padding:4px 8px;text-align:center">' . $i['quantity'] . '</td><td ' . $td . '>' . dn_h($i['title']) . '</td><td ' . $td . '>' . dn_h(dn_price_text($i)) . '</td>'
             . ($showCatalog ? '<td ' . $td . '>' . dn_h($i['catalog']) . '</td>' : '') . '</tr>';
     }
-    return '<table style="border-collapse:collapse" border="1"><tr><th ' . $th . '>Qty</th><th ' . $th . '>Order number</th><th ' . $th . '>Title</th><th ' . $th . '>Price</th>'
+    return '<table style="border-collapse:collapse" border="1"><tr><th ' . $th . '>Order number</th><th ' . $th . '>Qty</th><th ' . $th . '>Title</th><th ' . $th . '>Price</th>'
         . ($showCatalog ? '<th ' . $th . '>Catalog</th>' : '') . '</tr>' . $rows . '</table>';
 }
-$shopText = "New online order $reference\nPlaced: $when\nCustomer: $who\n(Reply to this email to reach the customer.)\n\nItems (quantity, order number, title, price" . ($mixed ? ', catalog' : '') . "):\n";
-$shopText .= "Qty\tOrder number\tTitle\tPrice" . ($mixed ? "\tCatalog" : '') . "\n";
+$shopText = "New online order $reference\nPlaced: $when\nCustomer: $who\n(Reply to this email to reach the customer.)\n\nItems (order number, quantity, title, price" . ($mixed ? ', catalog' : '') . "):\n";
+$shopText .= "Order number\tQty\tTitle\tPrice" . ($mixed ? "\tCatalog" : '') . "\n";
 foreach ($items as $i) {
-    $shopText .= $i['quantity'] . "\t" . dn_shop_cell($i['id']) . "\t" . dn_shop_cell($i['title']) . "\t" . dn_shop_cell(dn_price_text($i)) . ($mixed ? "\t" . dn_shop_cell($i['catalog']) : '') . "\n";
+    $shopText .= dn_shop_cell($i['id']) . "\t" . $i['quantity'] . "\t" . dn_shop_cell($i['title']) . "\t" . dn_shop_cell(dn_price_text($i)) . ($mixed ? "\t" . dn_shop_cell($i['catalog']) : '') . "\n";
 }
 $shopText .= "\nTotal of priced items: " . dn_money($total) . "\n";
 if ($note !== '') {
@@ -268,9 +268,9 @@ $shopSubject = 'New order ' . $reference . ($unpriced ? ' (has PI items)' : '') 
 // Email to the customer
 $greeting = $name !== '' ? "Hi $name," : 'Hi,';
 $contact = "$shop will contact you by email about your order. We do not keep your email or your order on our server, so please keep this message.";
-$custText = "$greeting\n\nThank you for your order with $shop.\n\nReference: $reference\nDate:      $when\n\nItems:\n";
+$custText = "$greeting\n\nThank you for your order with $shop.\n\nReference: $reference\nDate:      $when\n\nItems (order number in brackets):\n";
 foreach ($items as $i) {
-    $custText .= '  - ' . $i['quantity'] . ' x ' . $i['title'] . ' - ' . dn_price_text($i) . "\n";
+    $custText .= '  - ' . $i['quantity'] . ' x ' . $i['title'] . ' - ' . dn_price_text($i) . ' [' . $i['id'] . "]\n";
 }
 $custText .= "\nTotal of priced items: " . dn_money($total) . "\n" . ($unpriced ? "\n$unpricedNote\n" : '');
 if ($note !== '') {
