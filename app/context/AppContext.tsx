@@ -144,10 +144,42 @@ function storageKey(email: string): string {
   return STORAGE_PREFIX + email.trim().toLowerCase();
 }
 
+// The cart, the Recurring Orders list and the sent orders are kept on this device (localStorage), under the
+// customer's email, so they are still there after the browser or tab is closed and the same email is entered again.
+// Nothing is sent to the server. Data saved by an older version of the app lived in sessionStorage; it is read
+// once from there when nothing is saved yet, and from then on it is written to localStorage.
+function readRaw(email: string): string | null {
+  try {
+    const fromDevice = localStorage.getItem(storageKey(email));
+    if (fromDevice) return fromDevice;
+  } catch {
+    // localStorage unavailable (privacy mode): fall back to the tab's own storage below
+  }
+  try {
+    return sessionStorage.getItem(storageKey(email));
+  } catch {
+    return null;
+  }
+}
+
+function writeRaw(email: string, value: string) {
+  try {
+    localStorage.setItem(storageKey(email), value);
+    return;
+  } catch {
+    // localStorage full or unavailable: keep it for this tab at least
+  }
+  try {
+    sessionStorage.setItem(storageKey(email), value);
+  } catch {
+    // nothing else to try
+  }
+}
+
 function readPersisted(email: string | null): PersistedState {
   if (!email || typeof window === 'undefined') return EMPTY_PERSISTED;
   try {
-    const raw = sessionStorage.getItem(storageKey(email));
+    const raw = readRaw(email);
     if (!raw) return EMPTY_PERSISTED;
     const parsed = JSON.parse(raw);
     return {
@@ -224,16 +256,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setReady(true);
   }, [applyPersisted]);
 
+  // The welcome page stores the email itself and then fires this event. Without listening for it, the cart was not
+  // saved until the next full page load, so a reload (for example switching catalogs) emptied it.
+  useEffect(() => {
+    const onAuthChanged = () => {
+      try {
+        const email = sessionStorage.getItem('userEmail');
+        setUserEmailState(email);
+        applyPersisted(email);
+      } catch {
+        // sessionStorage unavailable
+      }
+    };
+    window.addEventListener('user-auth-changed', onAuthChanged);
+    return () => window.removeEventListener('user-auth-changed', onAuthChanged);
+  }, [applyPersisted]);
+
   useEffect(() => {
     if (!ready) return;
     const email = activeEmailRef.current;
     if (!email) return;
-    try {
-      const payload: PersistedState = { cart, reoccurringOrders, sentOrders, recurringSeries, orderNote };
-      sessionStorage.setItem(storageKey(email), JSON.stringify(payload));
-    } catch {
-      // sessionStorage quota or privacy mode
-    }
+    const payload: PersistedState = { cart, reoccurringOrders, sentOrders, recurringSeries, orderNote };
+    writeRaw(email, JSON.stringify(payload));
   }, [ready, cart, reoccurringOrders, sentOrders, recurringSeries, orderNote]);
 
   // Prices, featured flags, and PI flags in saved/cart items from an earlier session can be stale
